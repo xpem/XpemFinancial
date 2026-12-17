@@ -643,13 +643,17 @@ public class AveragesProjectionsPropertyTests
 
     /// <summary>
     /// Mirrors AveragesProjectionsVM.RecomputeScenario: the "what-if" line (transition point +
-    /// 3 projected months, flat at baseline+delta) and the resulting simulated balance.
+    /// 3 projected months, flat at baseline+delta, never below zero), the resulting simulated
+    /// balance and the Y axis top that keeps the line inside the chart.
     /// </summary>
-    private static (List<ChartPoint> Points, decimal SimulatedBalance, decimal Baseline, decimal SimulatedValue)
-        ComputeScenario(decimal averageIncome, decimal averageExpense, decimal averageBalance, bool isScenarioExpense, decimal delta, int realPointCount)
+    private static (List<ChartPoint> Points, decimal SimulatedBalance, decimal Baseline, decimal SimulatedValue, decimal MaxValue)
+        ComputeScenario(decimal averageIncome, decimal averageExpense, decimal averageBalance, bool isScenarioExpense, decimal delta, int realPointCount,
+            decimal seriesMaxValue = 1)
     {
         decimal baseline = isScenarioExpense ? averageExpense : averageIncome;
-        decimal simulatedValue = baseline + delta;
+        decimal simulatedValue = Math.Max(baseline + delta, 0);
+        delta = simulatedValue - baseline;
+        decimal maxValue = Math.Max(seriesMaxValue, simulatedValue);
 
         var points = new List<ChartPoint> { new(realPointCount, baseline) };
         for (int i = 1; i <= ProjectionMonths; i++)
@@ -657,7 +661,7 @@ public class AveragesProjectionsPropertyTests
 
         decimal simulatedBalance = isScenarioExpense ? averageBalance - delta : averageBalance + delta;
 
-        return (points, simulatedBalance, baseline, simulatedValue);
+        return (points, simulatedBalance, baseline, simulatedValue, maxValue);
     }
 
     /// <summary>
@@ -676,8 +680,8 @@ public class AveragesProjectionsPropertyTests
 
     /// <summary>
     /// Property 11: The simulated scenario's 3 projected points are always exactly
-    /// baseline + delta (flat) — same "flat projection" construction used by the automatic
-    /// median-based projection, just shifted by the user's hypothetical delta.
+    /// baseline + delta (flat), floored at zero — same "flat projection" construction used by the
+    /// automatic median-based projection, just shifted by the user's hypothetical delta.
     /// </summary>
     [Property(MaxTest = 100)]
     [Trait("Property", "11")]
@@ -692,7 +696,7 @@ public class AveragesProjectionsPropertyTests
                     input.AverageIncome, input.AverageExpense, averageBalance, input.IsExpense, input.Delta, HistoryMonths);
 
                 var projected = result.Points.Skip(1).ToList(); // drop the transition point, keep the 3 projected months
-                decimal expectedValue = result.Baseline + input.Delta;
+                decimal expectedValue = Math.Max(result.Baseline + input.Delta, 0);
 
                 bool allEqual = projected.All(p => p.Value == expectedValue);
 
@@ -707,7 +711,8 @@ public class AveragesProjectionsPropertyTests
 
     /// <summary>
     /// Property 12: The simulated balance always equals AverageBalance - delta when the
-    /// scenario targets Saída, and AverageBalance + delta when it targets Entrada.
+    /// scenario targets Saída, and AverageBalance + delta when it targets Entrada, where delta
+    /// is the applied one (a reduction cannot take more than the baseline).
     /// </summary>
     [Property(MaxTest = 100)]
     [Trait("Property", "12")]
@@ -721,10 +726,35 @@ public class AveragesProjectionsPropertyTests
                 var result = ComputeScenario(
                     input.AverageIncome, input.AverageExpense, averageBalance, input.IsExpense, input.Delta, HistoryMonths);
 
-                decimal expected = input.IsExpense ? averageBalance - input.Delta : averageBalance + input.Delta;
+                decimal applied = Math.Max(input.Delta, -result.Baseline);
+                decimal expected = input.IsExpense ? averageBalance - applied : averageBalance + applied;
 
                 return (result.SimulatedBalance == expected)
                     .Label($"Expected simulated balance {expected}, got {result.SimulatedBalance}");
+            });
+    }
+
+    /// <summary>
+    /// Property 13: Every simulated point fits between zero and the Y axis top, and the axis
+    /// never shrinks below what the real series already need.
+    /// </summary>
+    [Property(MaxTest = 100)]
+    [Trait("Property", "13")]
+    public Property ScenarioLine_AlwaysFitsInsideTheChart()
+    {
+        return Prop.ForAll(
+            ScenarioInput().ToArbitrary(),
+            input =>
+            {
+                decimal seriesMax = Math.Max(Math.Max(input.AverageIncome, input.AverageExpense), 1);
+                var result = ComputeScenario(
+                    input.AverageIncome, input.AverageExpense, input.AverageIncome - input.AverageExpense,
+                    input.IsExpense, input.Delta, HistoryMonths, seriesMax);
+
+                return result.Points.All(p => p.Value >= 0 && p.Value <= result.MaxValue)
+                    .Label($"All points should be within 0..{result.MaxValue}")
+                    .And(result.MaxValue >= seriesMax)
+                    .Label($"MaxValue should be >= {seriesMax}, was {result.MaxValue}");
             });
     }
 }

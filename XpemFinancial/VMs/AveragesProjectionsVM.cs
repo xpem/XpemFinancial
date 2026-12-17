@@ -33,6 +33,9 @@ namespace XpemFinancial.VMs
 
         [ObservableProperty] public partial bool IsScenarioActive { get; set; }
         [ObservableProperty] public partial bool IsScenarioExpense { get; set; } = true;
+
+        /// <summary>Quando true, o valor digitado é subtraído da mediana em vez de somado.</summary>
+        [ObservableProperty] public partial bool IsScenarioReduction { get; set; }
         [ObservableProperty] public partial string ScenarioDeltaText { get; set; } = "0,00";
         [ObservableProperty] public partial string ScenarioSummary { get; set; } = string.Empty;
 
@@ -56,7 +59,11 @@ namespace XpemFinancial.VMs
         /// <summary>Índice a partir do qual os pontos passam a ser projeção (usado pelo drawable).</summary>
         public int RealPointCount => HistoryMonths;
 
+        /// <summary>Topo do eixo Y: maior valor das séries, incluindo a linha simulada quando ativa.</summary>
         public decimal MaxValue { get; private set; } = 1;
+
+        /// <summary>Topo do eixo Y considerando apenas histórico e projeção (sem o cenário).</summary>
+        private decimal _seriesMaxValue = 1;
 
         /// <summary>Dia (1..6) do mês de entrada mais distante da mediana, se ultrapassar o desvio mínimo; senão null.</summary>
         public int? IncomeOutlierIndex { get; private set; }
@@ -69,6 +76,7 @@ namespace XpemFinancial.VMs
 
         partial void OnIsScenarioActiveChanged(bool value) => RecomputeScenario();
         partial void OnIsScenarioExpenseChanged(bool value) => RecomputeScenario();
+        partial void OnIsScenarioReductionChanged(bool value) => RecomputeScenario();
         partial void OnScenarioDeltaTextChanged(string value) => RecomputeScenario();
 
         [RelayCommand]
@@ -76,6 +84,9 @@ namespace XpemFinancial.VMs
 
         [RelayCommand]
         private void SetScenarioTarget(bool isExpense) => IsScenarioExpense = isExpense;
+
+        [RelayCommand]
+        private void SetScenarioDirection(bool isReduction) => IsScenarioReduction = isReduction;
 
         public async Task InitializeAsync() => await LoadAsync();
 
@@ -168,7 +179,7 @@ namespace XpemFinancial.VMs
                     .ToArray();
 
                 var allValues = incomePoints.Select(p => p.Value).Concat(expensePoints.Select(p => p.Value));
-                MaxValue = allValues.Any() ? Math.Max(allValues.Max(), 1) : 1;
+                _seriesMaxValue = allValues.Any() ? Math.Max(allValues.Max(), 1) : 1;
 
                 RecomputeScenario();
                 ChartSummary = $"Gráfico dos últimos {HistoryMonths} meses com projeção de {ProjectionMonths} meses: " +
@@ -192,12 +203,20 @@ namespace XpemFinancial.VMs
             {
                 SimulatedProjectionPoints = null;
                 ScenarioSummary = string.Empty;
+                MaxValue = _seriesMaxValue;
                 DataChanged?.Invoke();
                 return;
             }
 
+            if (IsScenarioReduction) delta = -delta;
+
             decimal baseline = IsScenarioExpense ? AverageExpense : AverageIncome;
-            decimal simulatedValue = baseline + delta;
+
+            // Entrada e saída não ficam negativas: uma redução maior que a média zera o valor.
+            decimal simulatedValue = Math.Max(baseline + delta, 0);
+            delta = simulatedValue - baseline;
+
+            MaxValue = Math.Max(_seriesMaxValue, simulatedValue);
 
             var points = new List<ChartPoint> { new(RealPointCount, baseline) };
             for (int i = 1; i <= ProjectionMonths; i++)

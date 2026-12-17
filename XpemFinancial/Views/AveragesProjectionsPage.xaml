@@ -245,10 +245,49 @@
                             </HorizontalStackLayout>
                         </Border>
 
+                        <Border
+                            HorizontalOptions="Start"
+                            Padding="0"
+                            Style="{StaticResource FieldBorder}">
+                            <HorizontalStackLayout Spacing="0">
+                                <Button
+                                    Command="{Binding SetScenarioDirectionCommand}"
+                                    CommandParameter="{x:Boolean False}"
+                                    Style="{StaticResource ScopeButton}"
+                                    Text="Aumento">
+                                    <Button.Triggers>
+                                        <DataTrigger
+                                            Binding="{Binding IsScenarioReduction}"
+                                            TargetType="Button"
+                                            Value="False">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Transfer}" />
+                                            <Setter Property="TextColor" Value="{StaticResource White}" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                                <BoxView Color="{StaticResource BorderMuted}" WidthRequest="1" />
+                                <Button
+                                    Command="{Binding SetScenarioDirectionCommand}"
+                                    CommandParameter="{x:Boolean True}"
+                                    Style="{StaticResource ScopeButton}"
+                                    Text="Redução">
+                                    <Button.Triggers>
+                                        <DataTrigger
+                                            Binding="{Binding IsScenarioReduction}"
+                                            TargetType="Button"
+                                            Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource Transfer}" />
+                                            <Setter Property="TextColor" Value="{StaticResource White}" />
+                                        </DataTrigger>
+                                    </Button.Triggers>
+                                </Button>
+                            </HorizontalStackLayout>
+                        </Border>
+
                         <VerticalStackLayout Spacing="4">
                             <Label
                                 FontSize="12"
-                                Text="Variação mensal (ex.: 1000,00 para um aumento)"
+                                Text="Variação mensal (ex.: 1000,00)"
                                 TextColor="{StaticResource BorderMuted}" />
                             <Components:CurrencyEntry Text="{Binding ScenarioDeltaText}" />
                         </VerticalStackLayout>

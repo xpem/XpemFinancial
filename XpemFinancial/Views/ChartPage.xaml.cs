@@ -25,9 +25,6 @@ namespace XpemFinancial.Views
 
             // Wire the drawable to the GraphicsView
             ChartCanvas.Drawable = _drawable;
-
-            // Whenever the VM finishes loading, push new data into the drawable and redraw
-            _vm.DataChanged += OnDataChanged;
         }
 
         private void OnDataChanged()
@@ -45,6 +42,12 @@ namespace XpemFinancial.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
+
+            // Whenever the VM finishes loading, push new data into the drawable and redraw.
+            // Subscribed here because Shell reuses the page (the "-=" avoids a double subscription).
+            _vm.DataChanged -= OnDataChanged;
+            _vm.DataChanged += OnDataChanged;
+
             await _vm.InitializeAsync();
         }
 

@@ -16,7 +16,6 @@ namespace XpemFinancial.Views
             BindingContext = _vm;
 
             ChartCanvas.Drawable = _drawable;
-            _vm.DataChanged += OnDataChanged;
         }
 
         private void OnDataChanged()
@@ -37,6 +36,12 @@ namespace XpemFinancial.Views
         protected override async void OnAppearing()
         {
             base.OnAppearing();
+
+            // A página é reaproveitada pelo Shell, então a inscrição precisa ser refeita a cada
+            // exibição (o "-=" evita inscrição duplicada).
+            _vm.DataChanged -= OnDataChanged;
+            _vm.DataChanged += OnDataChanged;
+
             await _vm.InitializeAsync();
         }
 

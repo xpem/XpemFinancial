@@ -107,7 +107,12 @@ namespace XpemFinancial.VMs
             }
 
             _selectedDate = DateTime.Now;
-            await LoadChartAsync(_selectedDate);
+
+            // A página é reaproveitada: recarrega no modo (mensal/anual) que o usuário deixou selecionado.
+            if (IsAnnualMode)
+                await LoadAnnualChartAsync(_selectedDate);
+            else
+                await LoadChartAsync(_selectedDate);
         }
 
         [RelayCommand]
