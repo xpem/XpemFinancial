@@ -18,7 +18,9 @@ namespace XpemFinancial.VMs.Transaction
     {
         [ObservableProperty] public partial string MonthYearDisplay { get; set; } = string.Empty;
         [ObservableProperty] public partial ObservableCollection<TransactionDTO> Transactions { get; set; } = [];
+        // FilteredTransactions holds only the pages shown so far; _filteredAll holds every match.
         [ObservableProperty] public partial ObservableCollection<TransactionDTO> FilteredTransactions { get; set; } = [];
+        [ObservableProperty] public partial int FilteredCount { get; set; }
         [ObservableProperty] public partial TransactionDTO? SelectedTransaction { get; set; }
         [ObservableProperty] public partial bool HasMultipleAccounts { get; set; }
 
@@ -26,6 +28,15 @@ namespace XpemFinancial.VMs.Transaction
         [ObservableProperty] public partial string SearchDescription { get; set; } = string.Empty;
         [ObservableProperty] public partial DateTime StartDate { get; set; } = DateTime.Now.AddMonths(-1);
         [ObservableProperty] public partial DateTime EndDate { get; set; } = DateTime.Now;
+
+        // Period filter: 0 = selected month (navigable), 1 = all time, 2 = custom range
+        private const int PeriodMonth = 0;
+        private const int PeriodAll = 1;
+        private const int PeriodCustom = 2;
+        public string[] PeriodOptions { get; } = ["Mês selecionado", "Todo o período", "Intervalo personalizado"];
+        [ObservableProperty] public partial int SelectedPeriodIndex { get; set; } = PeriodMonth;
+        [ObservableProperty] public partial bool IsMonthPeriod { get; set; } = true;
+        [ObservableProperty] public partial bool IsCustomPeriod { get; set; }
         [ObservableProperty] public partial ObservableCollection<CategoryDTO> AvailableCategories { get; set; } = [];
         [ObservableProperty] public partial CategoryDTO? SelectedCategory { get; set; }
         [ObservableProperty] public partial bool FilterIncomeOnly { get; set; }
@@ -34,6 +45,27 @@ namespace XpemFinancial.VMs.Transaction
 
         private DateTime _selectedDate;
         private int? _currentUserId;
+        private const int PageSize = 50;
+        private List<TransactionDTO> _filteredAll = [];
+        private bool _suppressReload;
+        private bool _reloadPending;
+
+        partial void OnSelectedPeriodIndexChanged(int value)
+        {
+            IsMonthPeriod = value == PeriodMonth;
+            IsCustomPeriod = value == PeriodCustom;
+            if (!_suppressReload) _ = ReloadAsync();
+        }
+
+        partial void OnStartDateChanged(DateTime value)
+        {
+            if (!_suppressReload && IsCustomPeriod) _ = ReloadAsync();
+        }
+
+        partial void OnEndDateChanged(DateTime value)
+        {
+            if (!_suppressReload && IsCustomPeriod) _ = ReloadAsync();
+        }
 
         partial void OnSelectedTransactionChanged(TransactionDTO? oldValue, TransactionDTO? newValue)
         {
@@ -70,44 +102,45 @@ namespace XpemFinancial.VMs.Transaction
             }
 
             _selectedDate = DateTime.Now;
-            await LoadTransactionsAsync(_selectedDate);
+            await ReloadAsync();
         }
 
         [RelayCommand]
         private async Task LoadPreviousPeriod()
         {
             _selectedDate = _selectedDate.AddMonths(-1);
-            await LoadTransactionsAsync(_selectedDate);
+            await ReloadAsync();
         }
 
         [RelayCommand]
         private async Task LoadNextPeriod()
         {
             _selectedDate = _selectedDate.AddMonths(1);
-            await LoadTransactionsAsync(_selectedDate);
+            await ReloadAsync();
         }
 
         [RelayCommand]
-        private async Task SearchByDateRange()
+        private async Task ClearFilters()
         {
-            if (EndDate < StartDate)
+            // Reset everything first and reload only once at the end
+            _suppressReload = true;
+            try
             {
-                await ShowMessage("Erro", "Data final deve ser maior que data inicial.");
-                return;
+                SearchDescription = string.Empty;
+                SelectedCategory = null;
+                FilterIncomeOnly = false;
+                FilterExpenseOnly = false;
+                StartDate = DateTime.Now.AddMonths(-1);
+                EndDate = DateTime.Now;
+                SelectedPeriodIndex = PeriodMonth;
+                _selectedDate = DateTime.Now;
+            }
+            finally
+            {
+                _suppressReload = false;
             }
 
-            await LoadTransactionsByDateRangeAsync(StartDate, EndDate);
-        }
-
-        [RelayCommand]
-        private void ClearFilters()
-        {
-            SearchDescription = string.Empty;
-            SelectedCategory = null;
-            FilterIncomeOnly = false;
-            FilterExpenseOnly = false;
-            StartDate = DateTime.Now.AddMonths(-1);
-            EndDate = DateTime.Now;
+            await ReloadAsync();
         }
 
         [RelayCommand]
@@ -116,53 +149,58 @@ namespace XpemFinancial.VMs.Transaction
             ShowFilters = !ShowFilters;
         }
 
-        private async Task LoadTransactionsAsync(DateTime date)
+        // Serializes loads; a request made while one is running is replayed afterwards
+        // so the list never ends up showing a stale period.
+        private async Task ReloadAsync()
         {
-            if (IsBusy) return;
+            if (IsBusy)
+            {
+                _reloadPending = true;
+                return;
+            }
 
-            try
+            do
             {
-                IsBusy = true;
-                MonthYearDisplay = date.ToString("MMMM yyyy").ToUpper();
-
-                var loadedTransactions = await transactionService.GetByMonthYear(date);
-                Transactions = new ObservableCollection<TransactionDTO>(loadedTransactions.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id));
-                
-                ApplyFilters();
+                _reloadPending = false;
+                await LoadTransactionsAsync();
             }
-            catch (Exception ex)
-            {
-                await ShowMessage("Erro", $"Erro ao carregar transações: {ex.Message}");
-            }
-            finally
-            {
-                IsBusy = false;
-            }
+            while (_reloadPending);
         }
 
-        private async Task LoadTransactionsByDateRangeAsync(DateTime start, DateTime end)
+        private async Task LoadTransactionsAsync()
         {
-            if (IsBusy) return;
-
             try
             {
                 IsBusy = true;
-                MonthYearDisplay = $"{start:dd/MM/yyyy} - {end:dd/MM/yyyy}";
 
-                // Load all months in range
-                var allTransactions = new List<TransactionDTO>();
-                var current = new DateTime(start.Year, start.Month, 1);
-                var endMonth = new DateTime(end.Year, end.Month, 1);
-
-                while (current <= endMonth)
+                IEnumerable<TransactionDTO> loaded;
+                switch (SelectedPeriodIndex)
                 {
-                    var monthTransactions = await transactionService.GetByMonthYear(current);
-                    allTransactions.AddRange(monthTransactions.Where(t => t.Date >= start && t.Date <= end));
-                    current = current.AddMonths(1);
+                    case PeriodAll:
+                        MonthYearDisplay = "TODO O PERÍODO";
+                        loaded = await transactionService.GetByDateRangeAsync(new DateTime(1900, 1, 1), DateTime.MaxValue);
+                        break;
+
+                    case PeriodCustom:
+                        var start = StartDate.Date;
+                        var end = EndDate.Date.AddDays(1).AddTicks(-1); // include the whole end day
+                        if (end < start)
+                        {
+                            // Invalid range while the user is still picking dates: keep the current list.
+                            return;
+                        }
+                        MonthYearDisplay = $"{start:dd/MM/yyyy} - {end:dd/MM/yyyy}";
+                        loaded = await transactionService.GetByDateRangeAsync(start, end);
+                        break;
+
+                    default:
+                        MonthYearDisplay = _selectedDate.ToString("MMMM yyyy").ToUpper();
+                        loaded = await transactionService.GetByMonthYear(_selectedDate);
+                        break;
                 }
 
-                Transactions = new ObservableCollection<TransactionDTO>(allTransactions.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id));
-                
+                Transactions = new ObservableCollection<TransactionDTO>(loaded.OrderByDescending(t => t.Date).ThenByDescending(t => t.Id));
+
                 ApplyFilters();
             }
             catch (Exception ex)
@@ -201,7 +239,21 @@ namespace XpemFinancial.VMs.Transaction
                 filtered = filtered.Where(t => t.Amount < 0);
             }
 
-            FilteredTransactions = new ObservableCollection<TransactionDTO>(filtered);
+            _filteredAll = filtered.ToList();
+            FilteredCount = _filteredAll.Count;
+
+            // Show only the first page; the rest is appended while the user scrolls.
+            FilteredTransactions = new ObservableCollection<TransactionDTO>(_filteredAll.Take(PageSize));
+        }
+
+        [RelayCommand]
+        private void LoadMoreTransactions()
+        {
+            var shown = FilteredTransactions.Count;
+            if (shown >= _filteredAll.Count) return;
+
+            foreach (var transaction in _filteredAll.Skip(shown).Take(PageSize))
+                FilteredTransactions.Add(transaction);
         }
 
         [RelayCommand]
@@ -220,7 +272,7 @@ namespace XpemFinancial.VMs.Transaction
         [RelayCommand]
         private async Task ExportToCsv()
         {
-            if (FilteredTransactions.Count == 0)
+            if (_filteredAll.Count == 0)
             {
                 await ShowMessage("Aviso", "Não há transações para exportar.");
                 return;
@@ -236,7 +288,7 @@ namespace XpemFinancial.VMs.Transaction
                 // Add header
                 csv.AppendLine("Data,Descrição,Categoria,Conta,Valor,Tipo,Recorrente");
 
-                foreach (var transaction in FilteredTransactions)
+                foreach (var transaction in _filteredAll)
                 {
                     var tipo = transaction.Amount >= 0 ? "Entrada" : "Saída";
                     var recorrente = transaction.RecurringRuleId.HasValue ? "Sim" : "Não";
@@ -252,8 +304,8 @@ namespace XpemFinancial.VMs.Transaction
                 }
 
                 // Add summary
-                var totalEntradas = FilteredTransactions.Where(t => t.Amount > 0).Sum(t => t.Amount);
-                var totalSaidas = FilteredTransactions.Where(t => t.Amount < 0).Sum(t => t.Amount);
+                var totalEntradas = _filteredAll.Where(t => t.Amount > 0).Sum(t => t.Amount);
+                var totalSaidas = _filteredAll.Where(t => t.Amount < 0).Sum(t => t.Amount);
                 var saldo = totalEntradas + totalSaidas;
                 
                 csv.AppendLine();

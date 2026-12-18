@@ -376,7 +376,7 @@
                                         Margin="5,0,0,0"
                                         FontAttributes="Italic"
                                         FontSize="11"
-                                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type ViewModels:MainVM}}, Path=HasMultipleAccounts}"
+                                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type ViewModels:MainVM}}, Path=HasMultipleAccounts, x:DataType={x:Null}}"
                                         LineBreakMode="TailTruncation"
                                         Text="{Binding Account.Name}"
                                         TextColor="{StaticResource FontMuted}"
