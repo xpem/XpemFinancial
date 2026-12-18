@@ -35,7 +35,10 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    <Grid Padding="10" RowDefinitions="Auto,*" RowSpacing="10">
+    <Grid
+        Padding="10"
+        RowDefinitions="Auto,*"
+        RowSpacing="10">
 
         <!--  Navigation and Period Display  -->
         <Grid ColumnDefinitions="*, Auto">
@@ -51,7 +54,7 @@
                             Size="20" />
                     </Button.ImageSource>
                 </Button>
-                <Border Style="{StaticResource FieldBorder}" Margin="5,0">
+                <Border Margin="5,0" Style="{StaticResource FieldBorder}">
                     <Label
                         Margin="10"
                         HeightRequest="20"
@@ -166,14 +169,14 @@
                             <!--  Income/Expense Filters  -->
                             <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
                                 <Components:LabeledCheckBox
-                                    Color="{StaticResource Income}"
                                     IsChecked="{Binding FilterIncomeOnly}"
-                                    Text="Apenas Entradas" />
+                                    Text="Apenas Entradas"
+                                    Color="{StaticResource Income}" />
                                 <Components:LabeledCheckBox
                                     Grid.Column="1"
-                                    Color="{StaticResource Expense}"
                                     IsChecked="{Binding FilterExpenseOnly}"
-                                    Text="Apenas Saídas" />
+                                    Text="Apenas Saídas"
+                                    Color="{StaticResource Expense}" />
                             </Grid>
 
                             <!--  Action Buttons  -->
@@ -328,13 +331,13 @@
         <!--  Floating Action Button  -->
         <Button
             Grid.Row="1"
-        Margin="0,0,10,10"
-        VerticalOptions="End"
+            Margin="0,0,10,10"
             BackgroundColor="{StaticResource Income}"
             Command="{Binding GoToNewTransactionCommand}"
             CornerRadius="25"
             HeightRequest="50"
             HorizontalOptions="End"
+            VerticalOptions="End"
             WidthRequest="50">
             <Button.ImageSource>
                 <FontImageSource

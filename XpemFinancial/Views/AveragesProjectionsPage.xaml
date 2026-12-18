@@ -151,14 +151,14 @@
                 </HorizontalStackLayout>
                 <HorizontalStackLayout Spacing="6">
                     <Border
+                        Padding="0"
                         BackgroundColor="Transparent"
                         HeightRequest="14"
-                        Padding="0"
                         Stroke="{StaticResource UpdateAction}"
                         StrokeShape="RoundRectangle 7"
                         StrokeThickness="2"
                         VerticalOptions="Center"
-                        WidthRequest="14"/>
+                        WidthRequest="14" />
                     <Label
                         FontSize="12"
                         Text="Fora do padrão"
@@ -207,8 +207,8 @@
 
                     <VerticalStackLayout IsVisible="{Binding IsScenarioActive}" Spacing="10">
                         <Border
-                            HorizontalOptions="Start"
                             Padding="0"
+                            HorizontalOptions="Start"
                             Style="{StaticResource FieldBorder}">
                             <HorizontalStackLayout Spacing="0">
                                 <Button
@@ -226,7 +226,7 @@
                                         </DataTrigger>
                                     </Button.Triggers>
                                 </Button>
-                                <BoxView Color="{StaticResource BorderMuted}" WidthRequest="1" />
+                                <BoxView WidthRequest="1" Color="{StaticResource BorderMuted}" />
                                 <Button
                                     Command="{Binding SetScenarioTargetCommand}"
                                     CommandParameter="{x:Boolean True}"
@@ -246,8 +246,8 @@
                         </Border>
 
                         <Border
-                            HorizontalOptions="Start"
                             Padding="0"
+                            HorizontalOptions="Start"
                             Style="{StaticResource FieldBorder}">
                             <HorizontalStackLayout Spacing="0">
                                 <Button
@@ -265,7 +265,7 @@
                                         </DataTrigger>
                                     </Button.Triggers>
                                 </Button>
-                                <BoxView Color="{StaticResource BorderMuted}" WidthRequest="1" />
+                                <BoxView WidthRequest="1" Color="{StaticResource BorderMuted}" />
                                 <Button
                                     Command="{Binding SetScenarioDirectionCommand}"
                                     CommandParameter="{x:Boolean True}"
