@@ -6,6 +6,7 @@ using Service.Account;
 using Service.Recurring;
 using Service.Transaction;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using XpemFinancial.Utils;
 using XpemFinancial.Views;
 using XpemFinancial.Views.Account;
@@ -36,6 +37,11 @@ namespace XpemFinancial.VMs
         [ObservableProperty] public partial ObservableCollection<AccountFilterItem> AccountFilterOptions { get; set; } = [];
         [ObservableProperty] public partial AccountFilterItem? SelectedAccountFilter { get; set; }
         [ObservableProperty] public partial bool HasMultipleAccounts { get; set; } = false;
+
+        [ObservableProperty] public partial IReadOnlyList<FixedBillItem> FixedBills { get; set; } = [];
+        [ObservableProperty] public partial bool HasFixedBills { get; set; }
+
+        private static readonly CultureInfo PtBr = new("pt-BR");
 
         /// <summary>
         /// Preserves the selected account filter across VM re-creations within the same app session.
@@ -145,9 +151,69 @@ namespace XpemFinancial.VMs
             _isInitializing = false;
 
             await LoadTransactionsForMonthAsync(SelectedDate);
+            await LoadFixedBillsAsync();
 
             //GeneralBalance = await accountService.GetGeneralBalanceAsync(_currentUserId.Value);
         }
+
+        /// <summary>
+        /// Monthly bills that usually show up by now and have no record. Relative to today, so it
+        /// does not depend on the month or account selected on screen.
+        /// </summary>
+        public async Task LoadFixedBillsAsync()
+        {
+            if (!_currentUserId.HasValue) return;
+
+            DateTime today = DateTime.Today;
+            var (from, to) = FixedBillDetector.HistoryRange(today);
+            var history = await transactionService.GetByDateRangeAsync(from, to);
+
+            var items = FixedBillDetector.Detect(history, today, GetIgnoredBills())
+                .Select(ToItem)
+                .ToList();
+
+            // Unchanged after most sync cycles: do not redraw the list.
+            if (!items.SequenceEqual(FixedBills))
+                FixedBills = items;
+
+            HasFixedBills = FixedBills.Count > 0;
+        }
+
+        private static FixedBillItem ToItem(FixedBillAlert alert)
+        {
+            bool isMissing = alert.Status == FixedBillStatus.Missing;
+            string date = alert.ExpectedDate.ToString("dd/MM", PtBr);
+            string amount = alert.TypicalAmount.ToString("N2", PtBr);
+
+            string detail = isMissing
+                ? $"Não lançada. Costuma vir por volta de {date}, cerca de {amount}"
+                : $"Costuma vir por volta de {date}, cerca de {amount}";
+
+            return new FixedBillItem(alert.Key, alert.Description, detail, isMissing);
+        }
+
+        [RelayCommand]
+        private async Task IgnoreFixedBill(FixedBillItem item)
+        {
+            bool confirmed = await Shell.Current.DisplayAlertAsync(
+                "Não é conta fixa",
+                $"Parar de avisar sobre \"{item.Description}\" neste aparelho?",
+                "Parar de avisar",
+                "Cancelar");
+
+            if (!confirmed) return;
+
+            var ignored = GetIgnoredBills();
+            ignored.Add(item.Key);
+            Preferences.Default.Set(IgnoredBillsKey, string.Join('\n', ignored));
+
+            await LoadFixedBillsAsync();
+        }
+
+        private string IgnoredBillsKey => $"fixed-bills-ignored-{_currentUserId}";
+
+        private HashSet<string> GetIgnoredBills()
+            => [.. Preferences.Default.Get(IgnoredBillsKey, string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries)];
 
         /// <summary>
         /// Loads active accounts and builds the filter picker options.
@@ -220,6 +286,7 @@ namespace XpemFinancial.VMs
             await LoadAccountFilterOptionsAsync();
 
             await LoadTransactionsForMonthAsync(SelectedDate);
+            await LoadFixedBillsAsync();
 
             //if (_currentUserId.HasValue)
             //    GeneralBalance = await accountService.GetGeneralBalanceAsync(_currentUserId.Value);

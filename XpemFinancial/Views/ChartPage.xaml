@@ -3,8 +3,8 @@
     x:Class="XpemFinancial.Views.ChartPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:Icons="clr-namespace:XpemFinancial.Resources"
     xmlns:Components="clr-namespace:XpemFinancial.Components"
+    xmlns:Icons="clr-namespace:XpemFinancial.Resources"
     xmlns:Utils="clr-namespace:XpemFinancial.Utils"
     xmlns:dto="clr-namespace:Model.DTO;assembly=Model"
     xmlns:vms="clr-namespace:XpemFinancial.VMs"
@@ -52,7 +52,7 @@
                                 Size="20" />
                         </Button.ImageSource>
                     </Button>
-                    <Border Style="{StaticResource FieldBorder}" Margin="5,0">
+                    <Border Margin="5,0" Style="{StaticResource FieldBorder}">
                         <Label
                             Margin="10"
                             HeightRequest="20"
@@ -73,37 +73,37 @@
                     Padding="0"
                     Style="{StaticResource FieldBorder}">
                     <HorizontalStackLayout Spacing="0">
-                    <Button
-                        Command="{Binding SetScopeCommand}"
-                        CommandParameter="{x:Boolean False}"
-                        Style="{StaticResource ScopeButton}"
-                        Text="Mensal">
-                        <Button.Triggers>
-                            <DataTrigger
-                                Binding="{Binding IsAnnualMode}"
-                                TargetType="Button"
-                                Value="False">
-                                <Setter Property="BackgroundColor" Value="{StaticResource InputBackground}" />
-                                <Setter Property="TextColor" Value="{StaticResource White}" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
-                    <BoxView Color="{StaticResource BorderMuted}" WidthRequest="1" />
-                    <Button
-                        Command="{Binding SetScopeCommand}"
-                        CommandParameter="{x:Boolean True}"
-                        Style="{StaticResource ScopeButton}"
-                        Text="Anual">
-                        <Button.Triggers>
-                            <DataTrigger
-                                Binding="{Binding IsAnnualMode}"
-                                TargetType="Button"
-                                Value="True">
-                                <Setter Property="BackgroundColor" Value="{StaticResource InputBackground}" />
-                                <Setter Property="TextColor" Value="{StaticResource White}" />
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
+                        <Button
+                            Command="{Binding SetScopeCommand}"
+                            CommandParameter="{x:Boolean False}"
+                            Style="{StaticResource ScopeButton}"
+                            Text="Mensal">
+                            <Button.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsAnnualMode}"
+                                    TargetType="Button"
+                                    Value="False">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource InputBackground}" />
+                                    <Setter Property="TextColor" Value="{StaticResource White}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <BoxView WidthRequest="1" Color="{StaticResource BorderMuted}" />
+                        <Button
+                            Command="{Binding SetScopeCommand}"
+                            CommandParameter="{x:Boolean True}"
+                            Style="{StaticResource ScopeButton}"
+                            Text="Anual">
+                            <Button.Triggers>
+                                <DataTrigger
+                                    Binding="{Binding IsAnnualMode}"
+                                    TargetType="Button"
+                                    Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource InputBackground}" />
+                                    <Setter Property="TextColor" Value="{StaticResource White}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
                     </HorizontalStackLayout>
                 </Border>
             </FlexLayout>
@@ -237,7 +237,7 @@
                                         Margin="5,0,0,0"
                                         FontAttributes="Italic"
                                         FontSize="11"
-                                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type vms:ChartVM}}, Path=HasMultipleAccounts}"
+                                        IsVisible="{Binding Source={RelativeSource AncestorType={x:Type vms:ChartVM}}, Path=HasMultipleAccounts, x:DataType={x:Null}}"
                                         LineBreakMode="TailTruncation"
                                         Text="{Binding Account.Name}"
                                         TextColor="{StaticResource FontMuted}"
