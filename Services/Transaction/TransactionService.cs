@@ -273,6 +273,10 @@ namespace Service.Transaction
         // ExternalId == 0 is never a valid server id (a legacy bug stored 0 when the server was unreachable).
         private static bool HasServerId(TransactionDTO t) => t.ExternalId is > 0;
 
+        // After an edit the loaded Category may still be the previous one: use it only if it matches CategoryId.
+        private static int? LoadedCategoryExternalId(TransactionDTO t)
+            => t.Category is not null && t.Category.Id == t.CategoryId ? t.Category.ExternalId : null;
+
         /// <summary>
         /// Sends an UPDATE (PUT) of a transaction that already exists on the server.
         /// The record only becomes Synced when the server confirmed it; any failure
@@ -315,7 +319,7 @@ namespace Service.Transaction
             }
 
             // CategoryExternalId is [NotMapped]: resolve it from the local CategoryId when missing.
-            int? categoryExternalId = transaction.CategoryExternalId ?? transaction.Category?.ExternalId;
+            int? categoryExternalId = transaction.CategoryExternalId ?? LoadedCategoryExternalId(transaction);
             if (categoryExternalId is null && transaction.CategoryId.HasValue)
                 categoryExternalId = (await categoryRepo.GetByIdAsync(transaction.CategoryId.Value))?.ExternalId;
 
@@ -443,7 +447,7 @@ namespace Service.Transaction
                 ? await categoryRepo.GetByIdAsync(transaction.CategoryId.Value)
                 : null;
             int? categoryExternalId = transaction.CategoryExternalId
-                ?? transaction.Category?.ExternalId
+                ?? LoadedCategoryExternalId(transaction)
                 ?? txCategory?.ExternalId;
 
             // ═══════════════════════════════════════════════════════════════════════
