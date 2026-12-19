@@ -132,7 +132,7 @@ public class TransferEditVMUnitTests
 
         var user = new UserDTO { Id = 1, Name = "Test" };
         _userSessionService.GetCurrentUserAsync().Returns(user);
-        _accountService.GetActiveAsync(user.Id).Returns([account1, account2, account3]);
+        _accountService.GetSelectableAsync(user.Id, Arg.Any<int?[]>()).Returns([account1, account2, account3]);
 
         // Mock the transaction loaded during ApplyQueryAttributes
         var existingTransaction = new TransactionDTO

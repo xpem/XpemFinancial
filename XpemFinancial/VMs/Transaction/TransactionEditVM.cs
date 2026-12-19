@@ -68,6 +68,12 @@ namespace XpemFinancial.VMs
         /// </summary>
         private int? _editingTransactionAccountId;
 
+        /// <summary>
+        /// The page calls InitializeAccountsAsync again when coming back from the category picker:
+        /// pre-selecting twice would undo the account chosen by the user.
+        /// </summary>
+        private bool _accountsInitialized;
+
         public ObservableCollection<CategoryDTO> FlattenedCategories { get; set; } = new();
 
         public ObservableCollection<TransactionDescriptionRes> DescriptionSuggestions { get; set; } = new();
@@ -177,19 +183,23 @@ namespace XpemFinancial.VMs
         /// </summary>
         public async Task InitializeAccountsAsync()
         {
+            if (_accountsInitialized) return;
+
             var user = await userSessionService.GetCurrentUserAsync();
             if (user is null) return;
 
-            var accounts = await accountService.GetActiveAsync(user.Id);
+            var accounts = await accountService.GetSelectableAsync(user.Id, _editingTransactionAccountId, _editingDestinationAccountId);
             ActiveAccounts = accounts;
 
             if (accounts.Count == 0) return;
 
+            _accountsInitialized = true;
+
             // 1. Editing existing transaction → select the transaction's account
             if (_editingTransactionAccountId.HasValue)
             {
-                var match = accounts.FirstOrDefault(a => a.Id == _editingTransactionAccountId.Value);
-                SelectedAccount = match ?? accounts.First();
+                // Never falls back to another account: without a match the user has to choose one to save.
+                SelectedAccount = accounts.FirstOrDefault(a => a.Id == _editingTransactionAccountId.Value);
 
                 // Pre-select destination account for transfer editing (Req 3.4)
                 if (_editingDestinationAccountId.HasValue && IsTransfer)

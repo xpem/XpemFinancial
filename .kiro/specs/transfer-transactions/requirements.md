@@ -76,6 +76,7 @@ Este documento especifica os requisitos para a funcionalidade de transferência 
 3. THE Sistema SHALL excluir transações do tipo Transfer do cálculo das séries de pontos acumulados (IncomePoints e ExpensePoints) exibidas no gráfico da ChartPage
 4. THE Sistema SHALL excluir transações do tipo Transfer da lista de transações exibida na ChartPage
 5. WHILE o filtro por conta está ativo, THE Sistema SHALL exibir transferências na lista de transações da conta filtrada sem incluí-las nos campos Income ou Expense dos Totais nem nas séries de pontos acumulados do gráfico
+6. WHILE o filtro por conta está ativo, THE Sistema SHALL exibir o valor líquido das transferências do mês em linha própria e incluí-lo no total do mês
 
 ### Requisito 6: Exibição na lista de transações (MainPage)
 

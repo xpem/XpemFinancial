@@ -17,6 +17,12 @@ namespace Service.Account
         // Consultas
         Task<List<AccountDTO>> GetAllAsync(int userId);
         Task<List<AccountDTO>> GetActiveAsync(int userId);
+
+        /// <summary>
+        /// Active accounts plus the ones already used by the record being edited, even if deactivated:
+        /// otherwise editing it would move it to another account.
+        /// </summary>
+        Task<List<AccountDTO>> GetSelectableAsync(int userId, params int?[] usedAccountIds);
         Task<AccountDTO?> GetByIdAsync(int id);
         Task<AccountDTO?> GetDefaultAsync(int userId);
 
@@ -129,6 +135,9 @@ namespace Service.Account
 
         public async Task<List<AccountDTO>> GetActiveAsync(int userId)
             => await accountRepo.GetActiveAsync(userId);
+
+        public async Task<List<AccountDTO>> GetSelectableAsync(int userId, params int?[] usedAccountIds)
+            => [.. (await accountRepo.GetAllAsync(userId)).Where(a => a.IsActive || usedAccountIds.Contains(a.Id))];
 
         public async Task<AccountDTO?> GetByIdAsync(int id)
             => await accountRepo.GetByIdAsync(id);
