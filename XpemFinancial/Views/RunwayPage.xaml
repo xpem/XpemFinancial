@@ -51,6 +51,14 @@
                         <Components:CurrencyEntry Text="{Binding LostIncomeText}" />
                     </VerticalStackLayout>
 
+                    <VerticalStackLayout Spacing="4">
+                        <Label
+                            FontSize="12"
+                            Text="Valores a receber de uma vez (rescisão, FGTS, seguro-desemprego)"
+                            TextColor="{StaticResource BorderMuted}" />
+                        <Components:CurrencyEntry Text="{Binding ExtraReserveText}" />
+                    </VerticalStackLayout>
+
                     <Components:LabeledCheckBox IsChecked="{Binding UsesAllBalance}" Text="Usar todo o saldo, não só poupança/investimentos" />
                 </VerticalStackLayout>
             </Border>

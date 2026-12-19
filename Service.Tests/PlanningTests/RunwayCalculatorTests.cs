@@ -35,7 +35,7 @@ public class RunwayCalculatorTests
     {
         RunwayResult result = RunwayCalculator.Calculate(18_000m, 4_000m, 5_000m, 1_000m);
 
-        Assert.Equal(RunwayStatus.NotConsumed, result.Status);
+        Assert.Equal(RunwayStatus.NeverRunsOut, result.Status);
         Assert.Null(result.Months);
         Assert.Equal(0m, result.MonthlyBurn);
     }
@@ -78,9 +78,88 @@ public class RunwayCalculatorTests
     }
 
     [Fact]
+    public void Calculate_ScheduledExtras_CostTheMonthsTheyFallIn()
+    {
+        // mês 1: 2.000 + 3.000 = 5.000 → sobram 5.000; mês 2: 2.000 + 1.000 = 3.000 → sobram 2.000;
+        // depois só o gasto base (2.000/mês): mais 1 mês
+        RunwayResult result = RunwayCalculator.Calculate(10_000m, 2_000m, 0m, 0m, scheduledExtra: [3_000m, 1_000m]);
+
+        Assert.Equal(RunwayStatus.Consumed, result.Status);
+        Assert.Equal(3.0m, result.Months);
+        Assert.Equal(2_000m, result.MonthlyBurn);
+        Assert.Equal(4_000m, result.ScheduledExtraTotal);
+    }
+
+    [Fact]
+    public void Calculate_ScheduledExtrasExhaustTheReserveInsideTheSchedule()
+    {
+        // mês 1 custa 5.000 e a reserva tem 4.000: dura 0,8 do mês
+        RunwayResult result = RunwayCalculator.Calculate(4_000m, 2_000m, 0m, 0m, scheduledExtra: [3_000m]);
+
+        Assert.Equal(0.8m, result.Months);
+    }
+
+    [Fact]
+    public void Calculate_IncomeSurplusAbsorbsPartOfTheExtras()
+    {
+        // sobram 500 de entrada por mês: uma parcela de 1.000 só tira 500 da reserva
+        RunwayResult result = RunwayCalculator.Calculate(500m, 1_000m, 1_500m, 0m, scheduledExtra: [1_000m]);
+
+        Assert.Equal(RunwayStatus.NeverRunsOut, result.Status);
+        Assert.Null(result.Months);
+    }
+
+    [Fact]
+    public void Calculate_ReserveSurvivesTheExtrasAndNothingElseIsSpent_NeverRunsOut()
+    {
+        RunwayResult result = RunwayCalculator.Calculate(10_000m, 1_000m, 1_000m, 0m, scheduledExtra: [2_000m, 2_000m]);
+
+        Assert.Equal(RunwayStatus.NeverRunsOut, result.Status);
+        Assert.Equal(4_000m, result.ScheduledExtraTotal);
+    }
+
+    [Fact]
+    public void Calculate_NegativeExtras_AreIgnored()
+    {
+        RunwayResult withNegative = RunwayCalculator.Calculate(9_000m, 3_000m, 0m, 0m, scheduledExtra: [-500m, -1_000m]);
+        RunwayResult without = RunwayCalculator.Calculate(9_000m, 3_000m, 0m, 0m);
+
+        Assert.Equal(without.Months, withNegative.Months);
+    }
+
+    [Fact]
+    public void ProjectBalance_FollowsTheScheduledExtras()
+    {
+        IReadOnlyList<decimal> balance = RunwayCalculator.ProjectBalance(10_000m, 2_000m, 4, scheduledExtra: [3_000m, 1_000m]);
+
+        Assert.Equal([10_000m, 5_000m, 2_000m, 0m, 0m], balance);
+    }
+
+    /// <summary>Com parcelas, o número de meses continua nunca prometendo mais do que a curva mostra.</summary>
+    [Property(MaxTest = 100)]
+    [Trait("Property", "6")]
+    public Property MonthsWithExtras_AgreeWithTheProjectedCurve()
+    {
+        var extrasGen = Gen.ListOf(Gen.Choose(0, 500_000), 6).Select(list => list.Select(c => c / 100m).ToList());
+
+        return Prop.ForAll(Inputs().ToArbitrary(), extrasGen.ToArbitrary(), (input, extras) =>
+        {
+            RunwayResult result = RunwayCalculator.Calculate(input.Reserve, input.Expense, input.Income, input.Lost, extras);
+            if (result.Status == RunwayStatus.NeverRunsOut) return true.ToProperty();
+
+            IReadOnlyList<decimal> balance = RunwayCalculator.ProjectBalance(result.Reserve, result.BaseNet, 12, extras);
+
+            return Enumerable.Range(0, 13)
+                .Where(month => month < result.Months!.Value)
+                .All(month => balance[month] > 0)
+                .Label($"balance should be positive in every month before {result.Months}");
+        });
+    }
+
+    [Fact]
     public void ProjectBalance_FallsByTheBurnEachMonthAndStopsAtZero()
     {
-        IReadOnlyList<decimal> balance = RunwayCalculator.ProjectBalance(reserve: 7_000m, monthlyBurn: 3_000m, months: 4);
+        IReadOnlyList<decimal> balance = RunwayCalculator.ProjectBalance(reserve: 7_000m, monthlyBaseNet: 3_000m, months: 4);
 
         Assert.Equal([7_000m, 4_000m, 1_000m, 0m, 0m], balance);
     }
@@ -126,7 +205,7 @@ public class RunwayCalculatorTests
         return Prop.ForAll(Inputs().ToArbitrary(), input =>
         {
             RunwayResult result = RunwayCalculator.Calculate(input.Reserve, input.Expense, input.Income, input.Lost);
-            if (result.Status == RunwayStatus.NotConsumed) return true.ToProperty();
+            if (result.Status == RunwayStatus.NeverRunsOut) return true.ToProperty();
 
             IReadOnlyList<decimal> balance = RunwayCalculator.ProjectBalance(result.Reserve, result.MonthlyBurn, 12);
 
@@ -199,7 +278,7 @@ public class RunwayCalculatorTests
         {
             RunwayResult result = RunwayCalculator.Calculate(input.Reserve, input.Expense, input.Income, input.Lost);
 
-            if (result.Status == RunwayStatus.NotConsumed)
+            if (result.Status == RunwayStatus.NeverRunsOut)
                 return (result.Months is null && result.MonthlyBurn == 0).Label("not consumed has no months");
 
             return (result.Months!.Value * result.MonthlyBurn <= result.Reserve)
@@ -217,8 +296,8 @@ public class RunwayCalculatorTests
             RunwayResult before = RunwayCalculator.Calculate(input.Reserve, input.Expense, input.Income, input.Lost);
             RunwayResult after = RunwayCalculator.Calculate(input.Reserve + extraCents / 100m, input.Expense, input.Income, input.Lost);
 
-            if (before.Status == RunwayStatus.NotConsumed)
-                return (after.Status == RunwayStatus.NotConsumed).Label("still not consumed");
+            if (before.Status == RunwayStatus.NeverRunsOut)
+                return (after.Status == RunwayStatus.NeverRunsOut).Label("still not consumed");
 
             return (after.Months >= before.Months).Label($"{after.Months} should be >= {before.Months}");
         });
@@ -234,10 +313,10 @@ public class RunwayCalculatorTests
             RunwayResult before = RunwayCalculator.Calculate(input.Reserve, input.Expense, input.Income, input.Lost);
             RunwayResult after = RunwayCalculator.Calculate(input.Reserve, input.Expense, input.Income, input.Lost + extraCents / 100m);
 
-            if (after.Status == RunwayStatus.NotConsumed)
-                return (before.Status == RunwayStatus.NotConsumed).Label("could not have been consumed before");
+            if (after.Status == RunwayStatus.NeverRunsOut)
+                return (before.Status == RunwayStatus.NeverRunsOut).Label("could not have been consumed before");
 
-            return (before.Status == RunwayStatus.NotConsumed || after.Months <= before.Months)
+            return (before.Status == RunwayStatus.NeverRunsOut || after.Months <= before.Months)
                 .Label($"{after.Months} should be <= {before.Months}");
         });
     }

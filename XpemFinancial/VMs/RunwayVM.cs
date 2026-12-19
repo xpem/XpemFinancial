@@ -26,13 +26,24 @@ namespace XpemFinancial.VMs
         /// <summary>Meses projetados no gráfico; o gráfico tem um ponto a mais, o de hoje.</summary>
         private const int ProjectionMonths = 12;
 
+        /// <summary>Até quantos meses à frente procurar parcelas já lançadas (10 anos).</summary>
+        private const int MaxInstallmentMonths = 120;
+
         /// <summary>Abaixo disso o fôlego é mostrado, mas com aviso de que o histórico é curto.</summary>
         private const int ComfortableClosedMonths = 3;
 
         private static readonly CultureInfo PtBr = new("pt-BR");
 
+        private const string LostIncomeKey = "runway.lostIncome";
+        private const string ExtraReserveKey = "runway.extraReserve";
+        private const string ScopeChosenKey = "runway.scopeChosen";
+        private const string UsesAllBalanceKey = "runway.usesAllBalance";
+
         /// <summary>Renda mensal que o usuário deixaria de receber.</summary>
         [ObservableProperty] public partial string LostIncomeText { get; set; } = "0,00";
+
+        /// <summary>Valores a receber de uma vez (rescisão, FGTS, seguro-desemprego), somados à reserva.</summary>
+        [ObservableProperty] public partial string ExtraReserveText { get; set; } = "0,00";
         [ObservableProperty] public partial string SubtitleText { get; set; } = string.Empty;
         [ObservableProperty] public partial string Headline { get; set; } = "—";
         [ObservableProperty] public partial string Detail { get; set; } = string.Empty;
@@ -55,8 +66,8 @@ namespace XpemFinancial.VMs
             (UsesAllBalance
                 ? "Reserva: saldo de todas as contas ativas, exceto benefícios (VA/VR). "
                 : "Reserva: contas de poupança/investimentos ativas. ")
-            + $"Gasto e entradas: mediana dos últimos {HistoryMonths} meses completos. " +
-              "Não inclui parcelas futuras nem valores extras (rescisão, FGTS, seguro-desemprego).";
+            + $"Entradas e gasto base: mediana dos últimos {HistoryMonths} meses completos, sem contar parcelamentos. " +
+              "Parcelas já lançadas entram nos meses em que vencem. Os valores extras são somados à reserva de uma vez.";
 
         /// <summary>Text description of the chart for screen readers.</summary>
         [ObservableProperty] public partial string ChartSummary { get; set; } = string.Empty;
@@ -78,21 +89,74 @@ namespace XpemFinancial.VMs
         // Base do cálculo, carregada uma vez e reaproveitada enquanto o usuário digita.
         private List<AccountDTO> _accounts = [];
         private decimal _income;
+
+        /// <summary>Gasto base: mediana dos meses completos, sem as parcelas (elas entram à parte, mês a mês).</summary>
         private decimal _expense;
+
+        /// <summary>Parcelas já lançadas por mês; o item 0 é o mês seguinte ao atual.</summary>
+        private List<decimal> _installmentsByMonth = [];
+
         private int _closedMonths;
         private bool _scopeChosenByUser;
         private bool _applyingScopeDefault;
+        private bool _preferencesLoaded;
+        private bool _loadingPreferences;
 
-        partial void OnLostIncomeTextChanged(string value) => Recompute();
+        partial void OnLostIncomeTextChanged(string value)
+        {
+            if (!_loadingPreferences) Preferences.Default.Set(LostIncomeKey, value);
+            Recompute();
+        }
+
+        partial void OnExtraReserveTextChanged(string value)
+        {
+            if (!_loadingPreferences) Preferences.Default.Set(ExtraReserveKey, value);
+            Recompute();
+        }
 
         partial void OnUsesAllBalanceChanged(bool value)
         {
-            if (!_applyingScopeDefault) _scopeChosenByUser = true;
+            if (!_applyingScopeDefault)
+            {
+                _scopeChosenByUser = true;
+
+                if (!_loadingPreferences)
+                {
+                    Preferences.Default.Set(ScopeChosenKey, true);
+                    Preferences.Default.Set(UsesAllBalanceKey, value);
+                }
+            }
+
             Recompute();
+        }
+
+        /// <summary>Recupera o que o usuário digitou na última visita; roda uma vez por tela.</summary>
+        private void LoadPreferences()
+        {
+            if (_preferencesLoaded) return;
+            _preferencesLoaded = true;
+
+            _loadingPreferences = true;
+            try
+            {
+                LostIncomeText = Preferences.Default.Get(LostIncomeKey, LostIncomeText);
+                ExtraReserveText = Preferences.Default.Get(ExtraReserveKey, ExtraReserveText);
+
+                if (Preferences.Default.Get(ScopeChosenKey, false))
+                {
+                    _scopeChosenByUser = true;
+                    UsesAllBalance = Preferences.Default.Get(UsesAllBalanceKey, false);
+                }
+            }
+            finally
+            {
+                _loadingPreferences = false;
+            }
         }
 
         public async Task InitializeAsync()
         {
+            LoadPreferences();
             IsBusy = true;
 
             try
@@ -111,8 +175,10 @@ namespace XpemFinancial.VMs
                     .GroupBy(t => (t.Date.Year, t.Date.Month))
                     .ToDictionary(g => g.Key, g => g.Sum(t => t.Amount));
 
+                // Parcelas ficam fora do gasto base: as que ainda vão vencer entram mês a mês (veja abaixo),
+                // e contar também as passadas na mediana as contaria duas vezes.
                 var expenseByMonth = transactions
-                    .Where(t => t.Type == TransactionType.Expense)
+                    .Where(t => t.Type == TransactionType.Expense && t.Repetition != Repetition.Monthly)
                     .GroupBy(t => (t.Date.Year, t.Date.Month))
                     .ToDictionary(g => g.Key, g => g.Sum(t => Math.Abs(t.Amount)));
 
@@ -124,6 +190,7 @@ namespace XpemFinancial.VMs
                 _income = Median(monthsToUse.Select(m => incomeByMonth.GetValueOrDefault((m.Year, m.Month))).ToList());
                 _expense = Median(monthsToUse.Select(m => expenseByMonth.GetValueOrDefault((m.Year, m.Month))).ToList());
 
+                _installmentsByMonth = await LoadInstallmentsByMonthAsync(currentMonthStart);
                 _accounts = await LoadAccountsWithBalanceAsync();
 
                 if (!_scopeChosenByUser)
@@ -148,6 +215,30 @@ namespace XpemFinancial.VMs
             {
                 IsBusy = false;
             }
+        }
+
+        /// <summary>
+        /// Parcelas de despesas já lançadas para os meses seguintes ao atual (o atual já está no saldo).
+        /// O app grava todas as parcelas de uma compra de uma vez, com data futura.
+        /// Lançamentos de regras recorrentes não entram: já estão no gasto base.
+        /// </summary>
+        private async Task<List<decimal>> LoadInstallmentsByMonthAsync(DateTime currentMonthStart)
+        {
+            var nextMonthStart = currentMonthStart.AddMonths(1);
+            var to = currentMonthStart.AddMonths(MaxInstallmentMonths + 1).AddDays(-1);
+
+            var future = await transactionService.GetByDateRangeAsync(nextMonthStart, to);
+
+            var byMonth = future
+                .Where(t => t.Type == TransactionType.Expense && t.Repetition == Repetition.Monthly)
+                .GroupBy(t => (t.Date.Year - nextMonthStart.Year) * 12 + t.Date.Month - nextMonthStart.Month)
+                .ToDictionary(g => g.Key, g => g.Sum(t => Math.Abs(t.Amount)));
+
+            if (byMonth.Count == 0) return [];
+
+            return Enumerable.Range(0, byMonth.Keys.Max() + 1)
+                .Select(i => byMonth.GetValueOrDefault(i))
+                .ToList();
         }
 
         /// <summary>
@@ -187,30 +278,41 @@ namespace XpemFinancial.VMs
             }
 
             decimal.TryParse(LostIncomeText, NumberStyles.Currency, PtBr, out decimal lostIncome);
+            decimal.TryParse(ExtraReserveText, NumberStyles.Currency, PtBr, out decimal extraReserve);
+            extraReserve = Math.Max(extraReserve, 0);
 
-            decimal reserve = RunwayCalculator.SumReserve(_accounts, UsesAllBalance);
-            RunwayResult result = RunwayCalculator.Calculate(reserve, _expense, _income, lostIncome);
+            decimal accountsReserve = RunwayCalculator.SumReserve(_accounts, UsesAllBalance);
+            decimal reserve = accountsReserve + extraReserve;
+            RunwayResult result = RunwayCalculator.Calculate(reserve, _expense, _income, lostIncome, _installmentsByMonth);
 
-            if (result.Status == RunwayStatus.NotConsumed)
+            string reserveText = result.Reserve.ToString("C", PtBr)
+                + (extraReserve > 0 ? $" (com {extraReserve.ToString("C", PtBr)} de valores extras)" : string.Empty);
+            string installmentsText = result.ScheduledExtraTotal > 0
+                ? $" Parcelas já lançadas somam {result.ScheduledExtraTotal.ToString("C", PtBr)} nos próximos meses."
+                : string.Empty;
+
+            if (result.Status == RunwayStatus.NeverRunsOut)
             {
-                Headline = "Reserva intacta";
+                Headline = "A reserva não acaba";
                 Detail =
-                    $"As entradas restantes ({result.RemainingIncome.ToString("C", PtBr)}) cobrem o gasto mensal ({result.MonthlyExpense.ToString("C", PtBr)}).";
+                    $"Reserva de {reserveText}. As entradas restantes ({result.RemainingIncome.ToString("C", PtBr)}) cobrem o gasto base ({result.MonthlyExpense.ToString("C", PtBr)})." +
+                    installmentsText;
             }
             else
             {
                 decimal months = result.Months!.Value;
                 Headline = $"{months.ToString("0.0", PtBr)} {(months == 1m ? "mês" : "meses")}";
                 Detail =
-                    $"Reserva de {result.Reserve.ToString("C", PtBr)} ÷ saída líquida de {result.MonthlyBurn.ToString("C", PtBr)} por mês " +
-                    $"(gasto de {result.MonthlyExpense.ToString("C", PtBr)} menos {result.RemainingIncome.ToString("C", PtBr)} de entradas restantes).";
+                    $"Reserva de {reserveText}. Gasto base de {result.MonthlyExpense.ToString("C", PtBr)} menos " +
+                    $"{result.RemainingIncome.ToString("C", PtBr)} de entradas restantes: saem {result.MonthlyBurn.ToString("C", PtBr)} por mês." +
+                    installmentsText;
             }
 
             var notes = new List<string>();
             if (lostIncome <= 0)
                 notes.Add("Informe a renda mensal que deixaria de receber.");
             if (reserve <= 0)
-                notes.Add(UsesAllBalance
+                notes.Add(extraReserve > 0 ? "A reserva é só o valor extra informado." : UsesAllBalance
                     ? "Seu saldo atual não é positivo."
                     : "Nenhuma conta de poupança/investimentos com saldo foi encontrada.");
             if (_closedMonths < ComfortableClosedMonths)
@@ -218,16 +320,14 @@ namespace XpemFinancial.VMs
 
             Note = string.Join(" ", notes);
 
-            var balance = RunwayCalculator.ProjectBalance(result.Reserve, result.MonthlyBurn, ProjectionMonths);
+            var balance = RunwayCalculator.ProjectBalance(result.Reserve, result.BaseNet, ProjectionMonths, _installmentsByMonth);
             BalancePoints = balance.Select((value, i) => new ChartPoint(i + 1, value)).ToList();
             MaxValue = Math.Max(result.Reserve, 1);
 
             int zeroIndex = result.Status == RunwayStatus.Consumed ? balance.ToList().FindIndex(v => v == 0) : -1;
             ZeroPointIndex = zeroIndex >= 0 ? zeroIndex + 1 : null;
 
-            ChartSummary = result.Status == RunwayStatus.NotConsumed
-                ? $"Gráfico da reserva nos próximos {ProjectionMonths} meses: fica em {result.Reserve:C2}, sem consumo."
-                : ZeroPointIndex is { } zero
+            ChartSummary = ZeroPointIndex is { } zero
                     ? $"Gráfico da reserva nos próximos {ProjectionMonths} meses: começa em {result.Reserve:C2} e zera no mês {zero - 1}."
                     : $"Gráfico da reserva nos próximos {ProjectionMonths} meses: começa em {result.Reserve:C2} e termina em {balance[^1]:C2}.";
 
