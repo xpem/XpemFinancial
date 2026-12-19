@@ -180,37 +180,9 @@ namespace Service.Account
                 CategoryId = null,
             };
 
-            //somente insere local, transação de ajsute será cadastrada como AdjustAccountBalance
-            await transactionService.AddAsync(adjustmentTransaction, !isOnline);
-
-            account.CurrentBalance = newBalance;
-            account.UpdatedAt = DateTime.UtcNow;
-            await accountRepo.Update(account);
-
-            if (!isOnline) return;
-
-            await Push(account);
-
-            AdjustAccountBalanceReq req = new()
-            {
-                UpdatedAt = DateTime.UtcNow,
-                Inactive = account.Inactive,
-                Transaction = new TransactionReq
-                {
-                    Description = "Ajuste de saldo",
-                    Date = DateTime.MinValue,
-                    Amount = adjustmentAmount,
-                    Repetition = Repetition.None,
-                    Type = TransactionType.Adjustment,
-                }
-            };
-
-            var result = await accountApiRepo.PostAdjustAccountBalance(req);
-
-            int serverAccountId = result.Id ?? throw new Exception("API não retornou o Id da conta.");
-            int serverTransactionId = result.Transaction.Id ?? throw new Exception("API não retornou o Id da transação.");
-
-            await UpdateExternalIdsAsync(account.Id, serverAccountId, adjustmentTransaction.Id, serverTransactionId);
+            // Sent like any other transaction, so the server receives the account being adjusted.
+            // AddAsync also recalculates the account balance.
+            await transactionService.AddAsync(adjustmentTransaction, isOnline);
         }
 
         // ═══════════════════════════════════════════════════════════════════════
@@ -268,7 +240,9 @@ namespace Service.Account
                 Name = accountDTO.Name,
                 Type = accountDTO.Type,
                 IncludeInGeneralBalance = accountDTO.IncludeInGeneralBalance,
-                Inactive = accountDTO.Inactive,
+                // The server has no IsActive: PullAsync reads it back from Inactive, so without this
+                // a deactivated account stays active on the server and on the other devices.
+                Inactive = !accountDTO.IsActive,
                 UpdatedAt = accountDTO.UpdatedAt,
                 AccountId = accountDTO.AccountId == Guid.Empty ? null : accountDTO.AccountId,
             };
@@ -401,27 +375,5 @@ namespace Service.Account
 
             await EnsureDefaultAccountAsync(uid);
         }
-
-        // ═══════════════════════════════════════════════════════════════════════
-        // Legacy — mantidos para compatibilidade com callers existentes
-        // (MainVM, AccountVM, TransactionEditVM, SyncService, FirstSyncProcessVM)
-        // Serão removidos/refatorados nas Tasks 9-10.
-        // ═══════════════════════════════════════════════════════════════════════
-
-        private async Task UpdateExternalIdsAsync(int localAccountId, int serverAccountId, int localTransactionId, int serverTransactionId)
-        {
-            var account = await accountRepo.GetByIdAsync(localAccountId);
-            if (account is not null)
-            {
-                account.ExternalId = serverAccountId;
-                await accountRepo.Update(account);
-            }
-
-            var transaction = await transactionService.GetByIdAsync(localTransactionId);
-            transaction.ExternalId = serverTransactionId;
-            await transactionService.UpdateAsync(transaction, true);
-        }
-
-        // ── Private helpers ───────────────────────────────────────────────────
     }
 }

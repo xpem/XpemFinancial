@@ -6,7 +6,6 @@ namespace ApiRepo
 {
     public interface IAccountApiRepo
     {
-        Task<AdjustAccountBalanceReq> PostAdjustAccountBalance(AdjustAccountBalanceReq req);
         Task<AccountApiRes?> GetAccountAsync(DateTime updatedAt);
 
         // New multi-account methods
@@ -21,25 +20,6 @@ namespace ApiRepo
         {
             PropertyNameCaseInsensitive = true
         };
-
-        public async Task<AdjustAccountBalanceReq> PostAdjustAccountBalance(AdjustAccountBalanceReq req)
-        {
-            string json = JsonSerializer.Serialize(req);
-            ApiResp resp = await userApiRepo.AuthRequestAsync(RequestsTypes.Post, ApiKeys.ApiAddress + "/financial/adjustAccountBalance", json);
-
-            // Server unreachable — local update already applied, sync will retry later.
-            if (resp.Error == ErrorTypes.ServerUnavaliable)
-                return req;
-
-            if (resp.Error == ErrorTypes.RefreshTokenExpired)
-                throw new UnauthorizedAccessException("Sessão expirada.");
-
-            if (!resp.Success || resp.Content is null)
-                throw new Exception($"Falha ao ajustar balanço na API: {resp.Error}");
-
-            return JsonSerializer.Deserialize<AdjustAccountBalanceReq>(resp.Content, _jsonOptions)
-                ?? throw new Exception("Resposta inválida ao ajustar balanço na API.");
-        }
 
         public async Task<AccountApiRes?> GetAccountAsync(DateTime updatedAt)
         {
