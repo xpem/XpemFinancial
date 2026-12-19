@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="XpemFinancial.Views.RunwayPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:Components="clr-namespace:XpemFinancial.Components"
+    xmlns:Icons="clr-namespace:XpemFinancial.Resources"
+    xmlns:vms="clr-namespace:XpemFinancial.VMs"
+    x:DataType="vms:RunwayVM"
+    Shell.FlyoutBehavior="Flyout">
+
+    <Shell.TitleView>
+        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+            <Label
+                FontFamily="Icons"
+                FontSize="17"
+                Text="{x:Static Icons:IconFont.HourglassHalf}"
+                TextColor="{StaticResource White}"
+                VerticalOptions="Center" />
+            <Label
+                FontSize="17"
+                Text="Fôlego financeiro"
+                TextColor="{StaticResource White}"
+                VerticalOptions="Center" />
+        </HorizontalStackLayout>
+    </Shell.TitleView>
+
+    <ScrollView Margin="0">
+        <VerticalStackLayout Padding="10" Spacing="10">
+
+            <Label
+                FontSize="13"
+                Text="{Binding SubtitleText}"
+                TextColor="{StaticResource BorderMuted}" />
+
+            <!--  Loading indicator  -->
+            <ActivityIndicator
+                HorizontalOptions="Center"
+                IsRunning="{Binding IsBusy}"
+                IsVisible="{Binding IsBusy}"
+                Color="{StaticResource Income}" />
+
+            <!--  Entradas do cenário  -->
+            <Border Padding="10">
+                <VerticalStackLayout Spacing="10">
+                    <VerticalStackLayout Spacing="4">
+                        <Label
+                            FontSize="12"
+                            Text="Renda mensal que você deixaria de receber"
+                            TextColor="{StaticResource BorderMuted}" />
+                        <Components:CurrencyEntry Text="{Binding LostIncomeText}" />
+                    </VerticalStackLayout>
+
+                    <Components:LabeledCheckBox IsChecked="{Binding UsesAllBalance}" Text="Usar todo o saldo, não só poupança/investimentos" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!--  Resultado  -->
+            <Border Padding="10">
+                <VerticalStackLayout Spacing="6">
+                    <Label
+                        FontSize="12"
+                        Text="Sua reserva dura"
+                        TextColor="{StaticResource BorderMuted}" />
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="28"
+                        Text="{Binding Headline}"
+                        TextColor="{StaticResource Transfer}" />
+                    <Label
+                        FontSize="12"
+                        Text="{Binding Detail}"
+                        TextColor="{StaticResource FontLight}" />
+                    <Label
+                        FontSize="12"
+                        IsVisible="{Binding HasNote}"
+                        Text="{Binding Note}"
+                        TextColor="{StaticResource UpdateAction}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!--  Projeção do saldo da reserva em 12 meses  -->
+            <Label
+                FontAttributes="Bold"
+                FontSize="14"
+                Text="Saldo da reserva nos próximos 12 meses"
+                TextColor="{StaticResource FontLight}" />
+
+            <Border>
+                <GraphicsView
+                    x:Name="ChartCanvas"
+                    HeightRequest="280"
+                    HorizontalOptions="Fill"
+                    SemanticProperties.Description="{Binding ChartSummary}" />
+            </Border>
+
+            <Label
+                FontAttributes="Italic"
+                FontSize="11"
+                Text="{Binding ScopeText}"
+                TextColor="{StaticResource FontMuted}" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

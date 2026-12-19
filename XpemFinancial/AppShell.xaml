@@ -78,6 +78,10 @@
         <ShellContent ContentTemplate="{DataTemplate local:AveragesProjectionsPage}" />
     </FlyoutItem>
 
+    <FlyoutItem Title="Fôlego financeiro" Icon="{x:Static icons:IconFont.HourglassHalf}">
+        <ShellContent ContentTemplate="{DataTemplate local:RunwayPage}" />
+    </FlyoutItem>
+
     <FlyoutItem Title="Transações" Icon="{x:Static icons:IconFont.ListCheck}">
         <ShellContent ContentTemplate="{DataTemplate local:Transaction.TransactionListPage}" />
     </FlyoutItem>
