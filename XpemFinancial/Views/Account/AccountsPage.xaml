@@ -73,11 +73,9 @@
                                     AccountBalance="{Binding CurrentBalance}"
                                     AccountName="{Binding Name}"
                                     AccountType="{Binding Type}"
-                                    IsInactive="False">
-                                    <Components:AccountItemView.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vms:AccountsVM}}, Path=EditAccountCommand}" CommandParameter="{Binding .}" />
-                                    </Components:AccountItemView.GestureRecognizers>
-                                </Components:AccountItemView>
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vms:AccountsVM}}, Path=EditAccountCommand, x:DataType={x:Null}}"
+                                    CommandParameter="{Binding .}"
+                                    IsInactive="False" />
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>
@@ -98,11 +96,9 @@
                                     AccountBalance="{Binding CurrentBalance}"
                                     AccountName="{Binding Name}"
                                     AccountType="{Binding Type}"
-                                    IsInactive="True">
-                                    <Components:AccountItemView.GestureRecognizers>
-                                        <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vms:AccountsVM}}, Path=EditAccountCommand}" CommandParameter="{Binding .}" />
-                                    </Components:AccountItemView.GestureRecognizers>
-                                </Components:AccountItemView>
+                                    Command="{Binding Source={RelativeSource AncestorType={x:Type vms:AccountsVM}}, Path=EditAccountCommand, x:DataType={x:Null}}"
+                                    CommandParameter="{Binding .}"
+                                    IsInactive="True" />
                             </DataTemplate>
                         </CollectionView.ItemTemplate>
                     </CollectionView>

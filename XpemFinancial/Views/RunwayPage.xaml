@@ -119,6 +119,86 @@
                 Text="{Binding ScopeText}"
                 TextColor="{StaticResource FontMuted}" />
 
+            <!--  Distribuição do dinheiro: conta corrente, reserva e excedente  -->
+            <Label
+                FontAttributes="Bold"
+                FontSize="14"
+                IsVisible="{Binding HasDistribution}"
+                Text="Distribuição do dinheiro"
+                TextColor="{StaticResource FontLight}" />
+
+            <Border Padding="10" IsVisible="{Binding HasDistribution}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                        <Label
+                            FontSize="12"
+                            Text="Meta da reserva de emergência"
+                            TextColor="{StaticResource BorderMuted}"
+                            VerticalOptions="Center" />
+                        <Button
+                            Grid.Column="1"
+                            Command="{Binding DecreaseReserveMonthsCommand}"
+                            FontSize="14"
+                            Text="−"
+                            WidthRequest="44" />
+                        <Label
+                            Grid.Column="2"
+                            FontSize="12"
+                            HorizontalTextAlignment="Center"
+                            MinimumWidthRequest="90"
+                            Text="{Binding ReserveMonthsText}"
+                            TextColor="{StaticResource FontLight}"
+                            VerticalOptions="Center" />
+                        <Button
+                            Grid.Column="3"
+                            Command="{Binding IncreaseReserveMonthsCommand}"
+                            FontSize="14"
+                            Text="+"
+                            WidthRequest="44" />
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="2">
+                        <Label
+                            FontSize="13"
+                            Text="{Binding DistributionCheckingTitle}"
+                            TextColor="{StaticResource FontLight}" />
+                        <Label
+                            FontSize="12"
+                            Text="{Binding DistributionCheckingStatus}"
+                            TextColor="{StaticResource BorderMuted}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="2">
+                        <Label
+                            FontSize="13"
+                            Text="{Binding DistributionReserveTitle}"
+                            TextColor="{StaticResource FontLight}" />
+                        <Label
+                            FontSize="12"
+                            Text="{Binding DistributionReserveStatus}"
+                            TextColor="{StaticResource BorderMuted}" />
+                    </VerticalStackLayout>
+
+                    <Label
+                        FontSize="12"
+                        IsVisible="{Binding HasDistributionSurplus}"
+                        Text="{Binding DistributionSurplusStatus}"
+                        TextColor="{StaticResource Income}" />
+
+                    <Label
+                        FontSize="12"
+                        IsVisible="{Binding HasDistributionAdvice}"
+                        Text="{Binding DistributionAdvice}"
+                        TextColor="{StaticResource UpdateAction}" />
+
+                    <Label
+                        FontAttributes="Italic"
+                        FontSize="11"
+                        Text="Referência de organização do dinheiro, não é recomendação de investimento. Metas: um mês de gastos na conta corrente e a reserva pelo número de meses escolhido. Benefícios (VA/VR) ficam de fora."
+                        TextColor="{StaticResource FontMuted}" />
+                </VerticalStackLayout>
+            </Border>
+
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

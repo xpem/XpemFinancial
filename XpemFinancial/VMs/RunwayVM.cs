@@ -39,6 +39,48 @@ namespace XpemFinancial.VMs
         private const string ExtraReserveKey = "runway.extraReserve";
         private const string ScopeChosenKey = "runway.scopeChosen";
         private const string UsesAllBalanceKey = "runway.usesAllBalance";
+        private const string ReserveMonthsKey = "runway.reserveMonths";
+
+        // ---- Distribuição do dinheiro (conta corrente, reserva e excedente) ----
+
+        /// <summary>Quantos meses de gastos a reserva de emergência deve cobrir.</summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ReserveMonthsText))]
+        public partial int ReserveMonths { get; set; } = MoneyDistribution.DefaultReserveMonths;
+
+        public string ReserveMonthsText => $"{ReserveMonths} {(ReserveMonths == 1 ? "mês" : "meses")} de gastos";
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasDistributionAdvice))]
+        public partial string DistributionAdvice { get; set; } = string.Empty;
+
+        public bool HasDistributionAdvice => DistributionAdvice.Length > 0;
+
+        [ObservableProperty] public partial bool HasDistribution { get; set; }
+        [ObservableProperty] public partial string DistributionCheckingTitle { get; set; } = string.Empty;
+        [ObservableProperty] public partial string DistributionCheckingStatus { get; set; } = string.Empty;
+        [ObservableProperty] public partial string DistributionReserveTitle { get; set; } = string.Empty;
+        [ObservableProperty] public partial string DistributionReserveStatus { get; set; } = string.Empty;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasDistributionSurplus))]
+        public partial string DistributionSurplusStatus { get; set; } = string.Empty;
+
+        public bool HasDistributionSurplus => DistributionSurplusStatus.Length > 0;
+
+        partial void OnReserveMonthsChanged(int value)
+        {
+            if (!_loadingPreferences) Preferences.Default.Set(ReserveMonthsKey, value);
+            RecomputeDistribution();
+        }
+
+        [RelayCommand]
+        private void IncreaseReserveMonths()
+            => ReserveMonths = Math.Min(ReserveMonths + 1, MoneyDistribution.MaxReserveMonths);
+
+        [RelayCommand]
+        private void DecreaseReserveMonths()
+            => ReserveMonths = Math.Max(ReserveMonths - 1, MoneyDistribution.MinReserveMonths);
 
         /// <summary>Renda mensal que o usuário deixaria de receber.</summary>
         [ObservableProperty]
@@ -163,6 +205,9 @@ namespace XpemFinancial.VMs
             {
                 LostIncomeText = Preferences.Default.Get(LostIncomeKey, LostIncomeText);
                 ExtraReserveText = Preferences.Default.Get(ExtraReserveKey, ExtraReserveText);
+                ReserveMonths = Math.Clamp(
+                    Preferences.Default.Get(ReserveMonthsKey, ReserveMonths),
+                    MoneyDistribution.MinReserveMonths, MoneyDistribution.MaxReserveMonths);
 
                 if (Preferences.Default.Get(ScopeChosenKey, false))
                 {
@@ -291,6 +336,8 @@ namespace XpemFinancial.VMs
         /// </summary>
         private void Recompute()
         {
+            RecomputeDistribution();
+
             if (_closedMonths == 0)
             {
                 Headline = "—";
@@ -359,6 +406,54 @@ namespace XpemFinancial.VMs
                     : $"Gráfico da reserva nos próximos {ProjectionMonths} meses: começa em {result.Reserve:C2} e termina em {balance[^1]:C2}.";
 
             DataChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Compara o que há na conta corrente e em poupança/investimentos com as metas de cada camada.
+        /// Só descreve a situação em relação às metas: não indica produtos nem instituições.
+        /// </summary>
+        private void RecomputeDistribution()
+        {
+            if (_closedMonths == 0)
+            {
+                HasDistribution = false;
+                DistributionAdvice = string.Empty;
+                return;
+            }
+
+            // gasto de referência: o base mais as parcelas que já vencem no mês seguinte
+            decimal monthlyExpense = _expense + _installmentsByMonth.FirstOrDefault();
+
+            decimal checking = MoneyDistribution.SumByType(_accounts, AccountType.Checking);
+            decimal savings = MoneyDistribution.SumByType(_accounts, AccountType.Savings);
+            MoneyDistributionResult r = MoneyDistribution.Calculate(checking, savings, monthlyExpense, ReserveMonths);
+
+            string Money(decimal value) => value.ToString("C", PtBr);
+
+            DistributionCheckingTitle = $"Conta corrente: {Money(r.CheckingBalance)} de {Money(r.CheckingTarget)} (1 mês de gastos)";
+            DistributionCheckingStatus = r.CheckingShort > 0
+                ? $"Faltam {Money(r.CheckingShort)} para cobrir um mês."
+                : r.CheckingExcess > 0
+                    ? $"{Money(r.CheckingExcess)} além do necessário."
+                    : "Cobre exatamente um mês.";
+
+            DistributionReserveTitle = $"Reserva: {Money(r.ReserveBalance)} de {Money(r.ReserveTarget)} ({ReserveMonthsText})";
+            DistributionReserveStatus = r.ReserveMissing > 0
+                ? $"Faltam {Money(r.ReserveMissing)} para a meta."
+                : "Meta atingida.";
+
+            DistributionSurplusStatus = r.Surplus > 0
+                ? $"Excedente: {Money(r.Surplus)}, além das duas metas — dinheiro para objetivos de prazo mais longo."
+                : string.Empty;
+
+            var advice = new List<string>();
+            if (r.MovableToReserve > 0)
+                advice.Add($"{Money(r.MovableToReserve)} da conta corrente poderiam completar a reserva.");
+            if (!_accounts.Any(a => a.IsActive && a.IncludeInGeneralBalance && a.Type == AccountType.Savings))
+                advice.Add("Você não tem conta de poupança/investimentos cadastrada: crie uma para acompanhar a reserva separada do dinheiro do mês.");
+            DistributionAdvice = string.Join(" ", advice);
+
+            HasDistribution = true;
         }
 
         private static decimal Median(List<decimal> values)
