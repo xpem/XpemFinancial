@@ -43,7 +43,14 @@ namespace Repo
         public async Task Update(TransactionDTO transaction)
         {
             using var db = await DbCtx.CreateDbContextAsync();
-            db.Transaction.Update(transaction);
+
+            // Copies only the columns. DbSet.Update would also attach the loaded navigations
+            // (Category, DestinationAccount), and EF gives them precedence over the foreign keys:
+            // changing DestinationAccountId/CategoryId was silently reverted to the old value.
+            var stored = await db.Transaction.FirstOrDefaultAsync(t => t.Id == transaction.Id)
+                ?? throw new InvalidOperationException($"Transação com Id {transaction.Id} não encontrada.");
+
+            db.Entry(stored).CurrentValues.SetValues(transaction);
             await db.SaveChangesAsync();
         }
 
