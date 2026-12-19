@@ -66,11 +66,18 @@ namespace Repo
                          && !t.Inactive);
 
             if (accountId.HasValue)
-                query = query.Where(t => t.AccountId == accountId.Value);
+                query = query.Where(t => t.AccountId == accountId.Value
+                                      || (t.Type == TransactionType.Transfer && t.DestinationAccountId == accountId.Value));
 
-            return await query
+            var transactions = await query
                 .OrderByDescending(t => t.Date)
                 .ToListAsync();
+
+            // Seen from the filtered account, a transfer may be money coming in.
+            foreach (var transaction in transactions)
+                transaction.IsIncomingTransfer = accountId.HasValue && transaction.AccountId != accountId.Value;
+
+            return transactions;
         }
 
         public async Task<IEnumerable<TransactionDTO>> GetByYear(int year, int? accountId = null)

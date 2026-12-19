@@ -60,6 +60,20 @@ namespace Model.DTO
         [ForeignKey("DestinationAccountId")]
         public AccountDTO? DestinationAccount { get; set; }
 
+        /// <summary>
+        /// True when this is a transfer listed from the point of view of the account that receives it.
+        /// Filled only by lists filtered by account; never stored.
+        /// </summary>
+        [NotMapped]
+        public bool IsIncomingTransfer { get; set; }
+
+        /// <summary>
+        /// Amount to show in lists. <see cref="Amount"/> of a transfer is always negative (it leaves the
+        /// origin account), so it is shown with the opposite sign in the account that receives it.
+        /// </summary>
+        [NotMapped]
+        public decimal DisplayAmount => IsIncomingTransfer ? -Amount : Amount;
+
         public required int UserId { get; set; }
 
         public UserDTO User { get; set; } = null!;

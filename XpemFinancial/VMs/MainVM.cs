@@ -26,6 +26,10 @@ namespace XpemFinancial.VMs
         [ObservableProperty] public partial decimal Income { get; set; }
         [ObservableProperty] public partial decimal Expense { get; set; }
         [ObservableProperty] public partial decimal Total { get; set; }
+
+        /// <summary>Net transfers of the month. Only used when a single account is selected.</summary>
+        [ObservableProperty] public partial decimal Transfers { get; set; }
+        [ObservableProperty] public partial bool HasTransfers { get; set; }
         //[ObservableProperty] private decimal generalBalance;
         [ObservableProperty] public partial bool IsNullAccount { get; set; } = false;
         [ObservableProperty] public partial bool IsNotNullAccount { get; set; } = false;
@@ -55,9 +59,7 @@ namespace XpemFinancial.VMs
 
         partial void OnIncludePreviousBalanceChanged(bool value)
         {
-            Total = value
-                ? (PreviousBalance + Income) + Expense
-                : Income + Expense;
+            UpdateTotal();
 
             // persiste a preferência de forma assíncrona (fire-and-forget intencional)
             if (_currentUserId.HasValue)
@@ -299,24 +301,24 @@ namespace XpemFinancial.VMs
             MonthYearDisplay = date.ToString("MMMM/yyyy");
             PreviousBalance = await transactionService.GetPreviousBalanceAsync(date, accountId);
             Transactions = [];
-            Expense = Income = 0;
+            Expense = Income = Transfers = 0;
 
-            var transactionsFromService = await transactionService.GetByMonthYear(date, accountId);
+            var transactionsFromService = (await transactionService.GetByMonthYear(date, accountId)).ToList();
 
             foreach (var transaction in transactionsFromService)
-            {
-                if (transaction.Type == TransactionType.Income)
-                    Income += transaction.Amount;
-                else if (transaction.Type != TransactionType.Transfer)
-                    Expense += transaction.Amount;
-
                 Transactions.Add(transaction);
-            }
 
-            Total = IncludePreviousBalance
-                ? (PreviousBalance + Income) + Expense
-                : Income + Expense;
+            var totals = MonthTotals.Calculate(transactionsFromService, singleAccount: accountId.HasValue);
+            Income = totals.Income;
+            Expense = totals.Expense;
+            Transfers = totals.Transfers;
+            HasTransfers = totals.HasTransfers;
+
+            UpdateTotal();
         }
+
+        private void UpdateTotal()
+            => Total = (IncludePreviousBalance ? PreviousBalance : 0) + Income + Expense + Transfers;
 
         private bool CanLoadPreviousMonth()
             => SelectedDate > DateTime.Today.AddMonths(-6);
