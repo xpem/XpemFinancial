@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Model.DTO;
 using Service;
 using Service.Account;
@@ -40,7 +41,28 @@ namespace XpemFinancial.VMs
         private const string UsesAllBalanceKey = "runway.usesAllBalance";
 
         /// <summary>Renda mensal que o usuário deixaria de receber.</summary>
-        [ObservableProperty] public partial string LostIncomeText { get; set; } = "0,00";
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(HasSuggestion))]
+        public partial string LostIncomeText { get; set; } = "0,00";
+
+        // Renda principal provável, descoberta no histórico; o usuário confirma com um toque.
+        private MainIncomeSuggestion? _suggestion;
+
+        private string? SuggestedAmountText => _suggestion?.MonthlyAmount.ToString("N2", PtBr);
+
+        /// <summary>Há uma sugestão e o campo ainda não tem esse valor.</summary>
+        public bool HasSuggestion => _suggestion is not null && LostIncomeText != SuggestedAmountText;
+
+        public string SuggestionText => _suggestion is null
+            ? string.Empty
+            : $"Renda principal provável: {_suggestion.Description}, {_suggestion.MonthlyAmount.ToString("C", PtBr)} por mês " +
+              $"(presente em {_suggestion.MonthsPresent} de {_closedMonths} meses).";
+
+        [RelayCommand]
+        private void UseSuggestedIncome()
+        {
+            if (SuggestedAmountText is { } amount) LostIncomeText = amount;
+        }
 
         /// <summary>Valores a receber de uma vez (rescisão, FGTS, seguro-desemprego), somados à reserva.</summary>
         [ObservableProperty] public partial string ExtraReserveText { get; set; } = "0,00";
@@ -189,6 +211,11 @@ namespace XpemFinancial.VMs
                 _closedMonths = monthsToUse.Count;
                 _income = Median(monthsToUse.Select(m => incomeByMonth.GetValueOrDefault((m.Year, m.Month))).ToList());
                 _expense = Median(monthsToUse.Select(m => expenseByMonth.GetValueOrDefault((m.Year, m.Month))).ToList());
+
+                _suggestion = MainIncomeSuggester.Suggest(
+                    transactions.Where(t => t.Type == TransactionType.Income), _closedMonths);
+                OnPropertyChanged(nameof(HasSuggestion));
+                OnPropertyChanged(nameof(SuggestionText));
 
                 _installmentsByMonth = await LoadInstallmentsByMonthAsync(currentMonthStart);
                 _accounts = await LoadAccountsWithBalanceAsync();

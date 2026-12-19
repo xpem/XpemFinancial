@@ -49,6 +49,17 @@
                             Text="Renda mensal que você deixaria de receber"
                             TextColor="{StaticResource BorderMuted}" />
                         <Components:CurrencyEntry Text="{Binding LostIncomeText}" />
+                        <VerticalStackLayout IsVisible="{Binding HasSuggestion}" Spacing="4">
+                            <Label
+                                FontSize="12"
+                                Text="{Binding SuggestionText}"
+                                TextColor="{StaticResource FontLight}" />
+                            <Button
+                                Command="{Binding UseSuggestedIncomeCommand}"
+                                FontSize="12"
+                                HorizontalOptions="Start"
+                                Text="Usar este valor" />
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
 
                     <VerticalStackLayout Spacing="4">
