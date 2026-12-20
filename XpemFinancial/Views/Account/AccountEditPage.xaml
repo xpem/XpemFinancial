@@ -39,6 +39,19 @@
                 </Border>
             </VerticalStackLayout>
 
+            <!--  Banco  -->
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Banco (opcional)" TextColor="{StaticResource FontLight}" />
+                <Border Style="{StaticResource FieldBorder}">
+                    <Entry
+                        MaxLength="100"
+                        Placeholder="Ex.: Nubank, Itaú, XP"
+                        ReturnType="Done"
+                        Text="{Binding BankName}"
+                        TextColor="{StaticResource FontLight}" />
+                </Border>
+            </VerticalStackLayout>
+
             <!--  Tipo  -->
             <VerticalStackLayout Spacing="4">
                 <Label Text="Tipo" TextColor="{StaticResource FontLight}" />

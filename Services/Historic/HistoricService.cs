@@ -38,6 +38,7 @@ namespace Service.Historic
             ["Note"] = "Observação",
             ["Color"] = "Cor",
             ["IncludeInGeneralBalance"] = "Incluir no saldo geral",
+            ["BankName"] = "Banco",
         };
 
         public async Task<HistoricPage?> GetAsync(HistoricEntity? entityType = null, Guid? entityGuid = null, long? beforeId = null)

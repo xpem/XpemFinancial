@@ -15,7 +15,7 @@ namespace Service
 
     public class BuildDbService(IDbContextFactory<DbCtx> DbCtx) : IBuildDbService
     {
-        private const int CurrentDbVersion = 24;
+        private const int CurrentDbVersion = 25;
 
         public async Task InitAsync()
         {

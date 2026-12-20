@@ -19,6 +19,9 @@ public partial class AccountEditVM(IAccountService accountService, IUserSessionS
     public partial string Name { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial string BankName { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial int SelectedTypeIndex { get; set; }
 
     [ObservableProperty]
@@ -65,6 +68,7 @@ public partial class AccountEditVM(IAccountService accountService, IUserSessionS
             if (_existingAccount is not null)
             {
                 Name = _existingAccount.Name;
+                BankName = _existingAccount.BankName ?? string.Empty;
                 SelectedTypeIndex = (int)_existingAccount.Type;
                 IncludeInGeneralBalance = _existingAccount.IncludeInGeneralBalance;
                 IsActiveAccount = _existingAccount.IsActive;
@@ -92,6 +96,14 @@ public partial class AccountEditVM(IAccountService accountService, IUserSessionS
             return;
         }
 
+        string? trimmedBank = string.IsNullOrWhiteSpace(BankName) ? null : BankName.Trim();
+
+        if (trimmedBank is { Length: > 100 })
+        {
+            await ShowMessage("Aviso", "O nome do banco deve ter no máximo 100 caracteres.");
+            return;
+        }
+
         IsBusy = true;
         try
         {
@@ -103,6 +115,7 @@ public partial class AccountEditVM(IAccountService accountService, IUserSessionS
             if (IsEditMode && _existingAccount is not null)
             {
                 _existingAccount.Name = trimmedName;
+                _existingAccount.BankName = trimmedBank;
                 _existingAccount.Type = type;
                 _existingAccount.IncludeInGeneralBalance = IncludeInGeneralBalance;
 
@@ -126,7 +139,7 @@ public partial class AccountEditVM(IAccountService accountService, IUserSessionS
                     initialBalance = parsed;
                 }
 
-                await accountService.CreateAsync(user.Id, trimmedName, type, IncludeInGeneralBalance, IsOn, initialBalance);
+                await accountService.CreateAsync(user.Id, trimmedName, type, IncludeInGeneralBalance, IsOn, initialBalance, trimmedBank);
                 await ShowMessage("Sucesso", "Conta criada com sucesso.");
             }
 
