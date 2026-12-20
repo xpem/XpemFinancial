@@ -260,7 +260,7 @@ namespace XpemFinancial.VMs.Transaction
         private async Task GoToTransactionEdit(int transactionId)
         {
             SelectedTransaction = null;
-            await Shell.Current.GoToAsync($"{nameof(TransactionEditPage)}?id={transactionId}");
+            await Shell.Current.GoToAsync($"{nameof(TransactionEditPage)}?TransactionId={transactionId}");
         }
 
         [RelayCommand]

@@ -27,6 +27,17 @@ public partial class AccountEditPage : ContentPage
                 IconImageSource = new FontImageSource
                 {
                     FontFamily = "Icons",
+                    Glyph = IconFont.ClockRotateLeft,
+                    Color = Colors.White,
+                    Size = 20,
+                },
+                Command = vm.OpenHistoricCommand,
+            });
+            ToolbarItems.Add(new ToolbarItem
+            {
+                IconImageSource = new FontImageSource
+                {
+                    FontFamily = "Icons",
                     Glyph = IconFont.Ban,
                     Color = Colors.White,
                     Size = 20,

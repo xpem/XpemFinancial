@@ -86,6 +86,10 @@
         <ShellContent ContentTemplate="{DataTemplate local:Transaction.TransactionListPage}" />
     </FlyoutItem>
 
+    <FlyoutItem Title="Histórico" Icon="{x:Static icons:IconFont.ClockRotateLeft}">
+        <ShellContent ContentTemplate="{DataTemplate local:Historic.HistoricPage}" />
+    </FlyoutItem>
+
     <Shell.FlyoutFooterTemplate>
         <DataTemplate>
             <StackLayout>

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="XpemFinancial.Views.Historic.HistoricPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:Icons="clr-namespace:XpemFinancial.Resources"
+    xmlns:Utils="clr-namespace:XpemFinancial.Utils"
+    xmlns:api="clr-namespace:Model.Resp.Api;assembly=Model"
+    xmlns:historic="clr-namespace:Service.Historic;assembly=Service"
+    xmlns:vms="clr-namespace:XpemFinancial.VMs.Historic"
+    x:DataType="vms:HistoricVM">
+
+    <Shell.TitleView>
+        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+            <Label
+                FontFamily="Icons"
+                FontSize="17"
+                Text="{x:Static Icons:IconFont.ClockRotateLeft}"
+                TextColor="{StaticResource White}"
+                VerticalOptions="Center" />
+            <Label
+                FontSize="17"
+                Text="Histórico"
+                TextColor="{StaticResource White}"
+                VerticalOptions="Center" />
+        </HorizontalStackLayout>
+    </Shell.TitleView>
+
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Utils:IsNotNullConverter x:Key="IsNotNullConverter" />
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <Grid Padding="10" RowDefinitions="Auto,Auto,*">
+        <ActivityIndicator
+            HorizontalOptions="Center"
+            IsRunning="{Binding IsBusy}"
+            IsVisible="{Binding IsBusy}"
+            Color="{StaticResource Income}" />
+
+        <!--  Nothing recorded, no connection or error  -->
+        <VerticalStackLayout
+            Grid.Row="1"
+            Padding="10,30"
+            IsVisible="{Binding Message, Converter={StaticResource IsNotNullConverter}}"
+            Spacing="15">
+            <Label
+                HorizontalTextAlignment="Center"
+                Text="{Binding Message}"
+                TextColor="{StaticResource FontMuted}" />
+            <Button
+                Command="{Binding LoadCommand}"
+                HorizontalOptions="Center"
+                Style="{StaticResource EditButtonOutline}"
+                Text="Atualizar" />
+        </VerticalStackLayout>
+
+        <CollectionView
+            Grid.Row="2"
+            ItemsSource="{Binding Items}"
+            RemainingItemsThreshold="10"
+            RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}"
+            SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="historic:HistoricItem">
+                    <Border Margin="0,0,0,10" Padding="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label
+                                    FontAttributes="Bold"
+                                    Text="{Binding Header}"
+                                    TextColor="{StaticResource Transfer}">
+                                    <Label.Triggers>
+                                        <DataTrigger
+                                            Binding="{Binding Action}"
+                                            TargetType="Label"
+                                            Value="{x:Static api:HistoricAction.Created}">
+                                            <Setter Property="TextColor" Value="{StaticResource Income}" />
+                                        </DataTrigger>
+                                        <DataTrigger
+                                            Binding="{Binding Action}"
+                                            TargetType="Label"
+                                            Value="{x:Static api:HistoricAction.Deleted}">
+                                            <Setter Property="TextColor" Value="{StaticResource Expense}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label
+                                    Grid.Column="1"
+                                    FontSize="12"
+                                    Text="{Binding When}"
+                                    TextColor="{StaticResource FontMuted}"
+                                    VerticalOptions="Center" />
+                            </Grid>
+                            <Label
+                                IsVisible="{Binding Title, Converter={StaticResource IsNotNullConverter}}"
+                                Text="{Binding Title}"
+                                TextColor="{StaticResource FontLight}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Lines}" Spacing="2">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="historic:HistoricLine">
+                                        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
+                                            <Label
+                                                FontSize="12"
+                                                Text="{Binding Label}"
+                                                TextColor="{StaticResource FontMuted}" />
+                                            <Label
+                                                Grid.Column="1"
+                                                FontSize="12"
+                                                Text="{Binding Value}"
+                                                TextColor="{StaticResource FontLight}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>
