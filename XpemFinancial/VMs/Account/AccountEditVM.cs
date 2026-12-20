@@ -1,10 +1,12 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Model.DTO;
+using Model.Resp.Api;
 using Service;
 using Service.Account;
 using Service.Transaction;
 using XpemFinancial.Utils;
+using XpemFinancial.VMs.Historic;
 
 namespace XpemFinancial.VMs;
 
@@ -56,7 +58,8 @@ public partial class AccountEditVM(IAccountService accountService, IUserSessionS
 
     public async Task InitializeAsync()
     {
-        if (_accountId is not null)
+        // Coming back from the historic must not undo what the user was typing.
+        if (_accountId is not null && _existingAccount is null)
         {
             _existingAccount = await accountService.GetByIdAsync(_accountId.Value);
             if (_existingAccount is not null)
@@ -142,6 +145,11 @@ public partial class AccountEditVM(IAccountService accountService, IUserSessionS
             IsBusy = false;
         }
     }
+
+    [RelayCommand]
+    private Task OpenHistoric() => _existingAccount is null
+        ? Task.CompletedTask
+        : HistoricVM.OpenAsync(HistoricEntity.Account, _existingAccount.AccountId);
 
     [RelayCommand]
     private async Task Deactivate()

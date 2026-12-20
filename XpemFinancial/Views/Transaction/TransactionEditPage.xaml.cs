@@ -31,6 +31,17 @@ public partial class TransactionEditPage : ContentPage
                 IconImageSource = new FontImageSource
                 {
                     FontFamily = "Icons",
+                    Glyph = IconFont.ClockRotateLeft,
+                    Color = Colors.White,
+                    Size = 20,
+                },
+                Command = vm.OpenHistoricCommand,
+            });
+            ToolbarItems.Add(new ToolbarItem
+            {
+                IconImageSource = new FontImageSource
+                {
+                    FontFamily = "Icons",
                     Glyph = IconFont.Trash,
                     Color = Colors.White,
                     Size = 20,

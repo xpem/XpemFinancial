@@ -75,6 +75,7 @@ namespace XpemFinancial
             services.AddTransientWithShellRoute<Views.AveragesProjectionsPage, VMs.AveragesProjectionsVM>(nameof(Views.AveragesProjectionsPage));
             services.AddTransientWithShellRoute<Views.RunwayPage, VMs.RunwayVM>(nameof(Views.RunwayPage));
             services.AddTransientWithShellRoute<Views.Transaction.TransactionListPage, VMs.Transaction.TransactionListVM>(nameof(Views.Transaction.TransactionListPage));
+            services.AddTransientWithShellRoute<Views.Historic.HistoricPage, VMs.Historic.HistoricVM>(nameof(Views.Historic.HistoricPage));
 
             return services;
         }

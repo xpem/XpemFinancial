@@ -364,6 +364,10 @@ namespace XpemFinancial.VMs
                 return;
             }
 
+            // Shell may send the same parameters again when coming back from another page (historic, category
+            // picker): reloading would undo what the user was typing.
+            if (IsEditing) return;
+
             // Parse dashboard account filter parameter (Task 13 — Req 7.2)
             if (query.TryGetValue("DashboardAccountId", out var dashAccountObj)
                 && int.TryParse(dashAccountObj?.ToString(), out int dashAccountId))
@@ -620,6 +624,13 @@ namespace XpemFinancial.VMs
                 IsRequired = false;
 
             return isValid;
+        }
+
+        [RelayCommand]
+        private async Task OpenHistoric()
+        {
+            var transaction = await transactionService.GetByIdAsync(TransactionId);
+            await Historic.HistoricVM.OpenAsync(Model.Resp.Api.HistoricEntity.Transaction, transaction.TransactionId);
         }
 
         [RelayCommand]
