@@ -40,6 +40,11 @@
                 Grid.Column="0"
                 Spacing="6">
                 <Label
+                    x:Name="BankLabel"
+                    FontSize="13"
+                    IsVisible="False"
+                    TextColor="{StaticResource FontDark}" />
+                <Label
                     FontSize="13"
                     Text="{Binding AccountType, Source={x:Reference Root}, Converter={StaticResource AccountTypeConverter}}"
                     TextColor="{StaticResource FontDark}" />

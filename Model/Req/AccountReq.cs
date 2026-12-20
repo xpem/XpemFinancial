@@ -15,6 +15,9 @@ namespace Model.Req
 
         public AccountType Type { get; set; }
 
+        [StringLength(100)]
+        public string? BankName { get; set; }
+
         public bool IncludeInGeneralBalance { get; set; } = true;
 
         public bool Inactive { get; set; }

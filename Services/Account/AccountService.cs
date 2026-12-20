@@ -10,7 +10,7 @@ namespace Service.Account
     public interface IAccountService
     {
         // CRUD
-        Task<AccountDTO> CreateAsync(int userId, string name, AccountType type, bool includeInGeneralBalance,bool isOnline, decimal initialBalance = 0);
+        Task<AccountDTO> CreateAsync(int userId, string name, AccountType type, bool includeInGeneralBalance,bool isOnline, decimal initialBalance = 0, string? bankName = null);
         Task UpdateAsync(AccountDTO account, bool isOnline);
         Task DeactivateAsync(int accountId);
 
@@ -50,7 +50,7 @@ namespace Service.Account
         // CRUD
         // ═══════════════════════════════════════════════════════════════════════
 
-        public async Task<AccountDTO> CreateAsync(int userId, string name, AccountType type, bool includeInGeneralBalance, bool isOn, decimal initialBalance = 0)
+        public async Task<AccountDTO> CreateAsync(int userId, string name, AccountType type, bool includeInGeneralBalance, bool isOn, decimal initialBalance = 0, string? bankName = null)
         {
             int activeCount = await accountRepo.GetActiveCountAsync(userId);
             if (activeCount >= MaxActiveAccounts)
@@ -60,6 +60,7 @@ namespace Service.Account
             {
                 Name = name,
                 Type = type,
+                BankName = bankName,
                 IncludeInGeneralBalance = includeInGeneralBalance,
                 IsActive = true,
                 CurrentBalance = initialBalance,
@@ -248,6 +249,7 @@ namespace Service.Account
                 Id = accountDTO.ExternalId,
                 Name = accountDTO.Name,
                 Type = accountDTO.Type,
+                BankName = accountDTO.BankName,
                 IncludeInGeneralBalance = accountDTO.IncludeInGeneralBalance,
                 // The server has no IsActive: PullAsync reads it back from Inactive, so without this
                 // a deactivated account stays active on the server and on the other devices.
@@ -327,6 +329,7 @@ namespace Service.Account
                         {
                             Name = res.Name,
                             Type = res.Type,
+                            BankName = res.BankName,
                             CurrentBalance = res.CurrentBalance,
                             IncludeInGeneralBalance = res.IncludeInGeneralBalance,
                             IsActive = !res.Inactive,
@@ -348,6 +351,7 @@ namespace Service.Account
                         // Last-writer-wins: update local record
                         local.Name = res.Name;
                         local.Type = res.Type;
+                        local.BankName = res.BankName;
                         local.CurrentBalance = res.CurrentBalance;
                         local.IncludeInGeneralBalance = res.IncludeInGeneralBalance;
                         local.IsActive = !res.Inactive;

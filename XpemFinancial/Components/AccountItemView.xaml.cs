@@ -50,6 +50,23 @@ public partial class AccountItemView : ContentView
         set => SetValue(AccountNameProperty, value);
     }
 
+    public static readonly BindableProperty BankNameProperty = BindableProperty.Create(
+        nameof(BankName), typeof(string), typeof(AccountItemView), null,
+        propertyChanged: (b, _, n) => ((AccountItemView)b).ShowBank(n as string));
+
+    public string? BankName
+    {
+        get => (string?)GetValue(BankNameProperty);
+        set => SetValue(BankNameProperty, value);
+    }
+
+    private void ShowBank(string? bank)
+    {
+        bool hasBank = !string.IsNullOrWhiteSpace(bank);
+        BankLabel.Text = hasBank ? $"{bank!.Trim()} ·" : string.Empty;
+        BankLabel.IsVisible = hasBank;
+    }
+
     public static readonly BindableProperty AccountBalanceProperty = BindableProperty.Create(
         nameof(AccountBalance), typeof(decimal), typeof(AccountItemView), 0m);
 
