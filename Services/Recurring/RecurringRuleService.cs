@@ -82,6 +82,11 @@ namespace Service.Recurring
                             occurrence.CategoryId = req.UpdatedRule.CategoryId;
                             occurrence.CategoryExternalId = req.UpdatedRule.CategoryExternalId;
                             occurrence.Type = req.UpdatedRule.Type;
+                            // TransactionId is kept, so the scheduler recognizes the moved occurrence
+                            // and does not recreate it on the original date.
+                            occurrence.Date = EditedDate(req, occurrence);
+                            occurrence.AccountId = req.UpdatedRule.AccountId ?? occurrence.AccountId;
+                            occurrence.Note = req.Note ?? occurrence.Note;
                             occurrence.IsCustomized = true;
                             occurrence.UpdatedAt = DateTime.Now;
                             // isOnline is passed through so UpdateAsync can POST/PUT to the server.
@@ -94,6 +99,7 @@ namespace Service.Recurring
                             var rule = await recurringRuleRepo.GetByIdAsync(req.RecurringRuleId)
                                                  ?? throw new InvalidOperationException($"Rule {req.RecurringRuleId} not found.");
                             var targetOccurrence = await transactionService.GetByIdAsync(req.TransactionId);
+                            DateTime newDate = EditedDate(req, targetOccurrence);
 
                             rule.Description = req.UpdatedRule.Description;
                             rule.Amount = req.UpdatedRule.Amount;
@@ -103,10 +109,10 @@ namespace Service.Recurring
                             rule.Frequency = req.UpdatedRule.Frequency;
                             rule.EndDate = req.UpdatedRule.EndDate;
                             
-                            // Update StartDate to the edited occurrence date.
+                            // Update StartDate to the date chosen for the edited occurrence.
                             // This ensures that when syncing with the server, only occurrences
                             // from this date onwards are regenerated, preserving past occurrences.
-                            rule.StartDate = targetOccurrence.Date;
+                            rule.StartDate = newDate;
                             rule.UpdatedAt = DateTime.Now;
 
                             // Update the rule in local DB
@@ -127,7 +133,11 @@ namespace Service.Recurring
 
                             // Soft-delete future occurrences and regenerate them with new rule values
                             await transactionService.DeleteFutureOccurrencesAsync(req.RecurringRuleId, targetOccurrence.Date);
-                            await recurringScheduler.GeneratePendingAsync([rule]);
+                            // The occurrences were just deleted from the edited one onwards, so all of them
+                            // must be regenerated, even those older than the scheduler's lookback window.
+                            await recurringScheduler.GeneratePendingAsync([rule], fromRuleStart: true);
+
+                            await SetNoteAsync(req.RecurringRuleId, newDate, req.Note ?? targetOccurrence.Note);
 
                             break;
                         }
@@ -156,6 +166,22 @@ namespace Service.Recurring
                                 occurrence.Amount = req.UpdatedRule.Amount;
                                 occurrence.Type = req.UpdatedRule.Type;
                                 occurrence.CategoryId = req.UpdatedRule.CategoryId;
+                                occurrence.AccountId = req.UpdatedRule.AccountId ?? occurrence.AccountId;
+
+                                // Date and note belong to a single occurrence: only the edited one changes.
+                                if (occurrence.Id == req.TransactionId)
+                                {
+                                    DateTime newDate = EditedDate(req, occurrence);
+                                    string? newNote = req.Note ?? occurrence.Note;
+
+                                    if (newDate.Date != occurrence.Date.Date || !SameNote(newNote, occurrence.Note))
+                                    {
+                                        occurrence.Date = newDate;
+                                        occurrence.Note = newNote;
+                                        occurrence.IsCustomized = true;
+                                    }
+                                }
+
                                 occurrence.UpdatedAt = DateTime.Now;
                                 await transactionService.UpdateAsync(occurrence, isOnline: false);
                             }
@@ -323,6 +349,26 @@ namespace Service.Recurring
         }
 
         // ── helpers ──────────────────────────────────────────────────────────
+
+        // The edit form sends the chosen date in UpdatedRule.StartDate; without it the date is unchanged.
+        private static DateTime EditedDate(EditOccurrenceReq req, TransactionDTO occurrence)
+            => req.UpdatedRule.StartDate == default ? occurrence.Date : req.UpdatedRule.StartDate.Date;
+
+        // An empty note and no note are the same thing.
+        private static bool SameNote(string? a, string? b) => (a ?? string.Empty) == (b ?? string.Empty);
+
+        // The scheduler knows nothing about notes, and on a new date the occurrence is a new record:
+        // write the note on the regenerated occurrence.
+        private async Task SetNoteAsync(Guid recurringRuleId, DateTime date, string? note)
+        {
+            var occurrences = await transactionService.GetByRecurringRuleIdAsync(recurringRuleId);
+            var occurrence = occurrences.FirstOrDefault(o => !o.Inactive && o.Date.Date == date.Date);
+            if (occurrence is null || SameNote(occurrence.Note, note)) return;
+
+            occurrence.Note = note;
+            occurrence.IsCustomized = true;
+            await transactionService.UpdateAsync(occurrence, isOnline: false);
+        }
 
         /// <summary>
         /// Converts past recurring occurrences (Date < cutoffDate) into standalone transactions
