@@ -10,17 +10,13 @@
     <Shell.BackButtonBehavior>
         <BackButtonBehavior IsEnabled="False" IsVisible="False" />
     </Shell.BackButtonBehavior>
-    <ContentPage.Resources>
-        <Style x:Key="Icon" TargetType="Label">
-            <Setter Property="TextColor" Value="White" />
-            <Setter Property="HorizontalOptions" Value="Center" />
-            <Setter Property="FontSize" Value="70" />
-            <Setter Property="FontFamily" Value="Icons" />
-            <Setter Property="Padding" Value="0,0,0,10" />
-        </Style>
-    </ContentPage.Resources>
     <VerticalStackLayout VerticalOptions="Center">
-        <Label Style="{StaticResource Icon}" Text="{x:Static Icons:IconFont.SackDollar}" />
+        <Image
+            Margin="0,0,0,10"
+            HeightRequest="80"
+            HorizontalOptions="Center"
+            Source="app_logo.png"
+            WidthRequest="80" />
         <Label
             Margin="0,0,0,10"
             HorizontalOptions="Center"

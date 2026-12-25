@@ -15,20 +15,14 @@
     <Shell.BackButtonBehavior>
         <BackButtonBehavior IsEnabled="False" IsVisible="False" />
     </Shell.BackButtonBehavior>
-    <ContentPage.Resources>
-        <Style x:Key="Icon" TargetType="Label">
-            <Setter Property="TextColor" Value="White" />
-            <Setter Property="HorizontalOptions" Value="Center" />
-            <Setter Property="FontSize" Value="70" />
-            <Setter Property="FontFamily" Value="Icons" />
-            <Setter Property="Padding" Value="0,0,0,10" />
-        </Style>
-    </ContentPage.Resources>
     <VerticalStackLayout Margin="10" VerticalOptions="Center">
-        <Label
-            SemanticProperties.Description="Imagem da tela inicial do sistema"
-            Style="{StaticResource Icon}"
-            Text="{x:Static Icons:IconFont.SackDollar}" />
+        <Image
+            Margin="0,0,0,10"
+            HeightRequest="80"
+            HorizontalOptions="Center"
+            SemanticProperties.Description="Logo do XpemFinancial"
+            Source="app_logo.png"
+            WidthRequest="80" />
         <Components:RequiredEntry
             EntryValue="{Binding Email}"
             IsRequired="{Binding IsRequired}"

@@ -84,7 +84,11 @@ namespace XpemFinancial.Utils
                 int xLabelStep = XAxisPointCount <= 15 ? 2 : XAxisPointCount <= 20 ? 4 : 5;
                 for (int d = 1; d <= XAxisPointCount; d++)
                 {
-                    if (d == 1 || d % xLabelStep == 0 || d == XAxisPointCount)
+                    // The last day is always labelled, so a step label right before it is skipped
+                    // (in 31-day months, 30 and 31 would be drawn on top of each other).
+                    bool isStepLabel = d % xLabelStep == 0 && XAxisPointCount - d > xLabelStep / 2;
+
+                    if (d == 1 || isStepLabel || d == XAxisPointCount)
                     {
                         float x = PointToX(d, plotW);
                         canvas.DrawString(d.ToString(), PadLeft + x - 10f, PadTop + plotH + 4f,

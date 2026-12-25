@@ -12,6 +12,7 @@
     Shell.FlyoutBehavior="Flyout">
     <Shell.TitleView>
         <HorizontalStackLayout
+            Padding="10,0"
             FlowDirection="RightToLeft"
             HorizontalOptions="End"
             Spacing="8"

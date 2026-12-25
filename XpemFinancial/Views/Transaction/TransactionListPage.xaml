@@ -223,9 +223,12 @@
                             Grid.Column="1"
                             BackgroundColor="{StaticResource Income}"
                             Command="{Binding ExportToCsvCommand}"
+                            ContentLayout="Left, 6"
                             CornerRadius="5"
                             FontSize="12"
                             HeightRequest="35"
+                            MinimumWidthRequest="140"
+                            Padding="8,0"
                             Text="Exportar CSV"
                             TextColor="Black">
                             <Button.ImageSource>
