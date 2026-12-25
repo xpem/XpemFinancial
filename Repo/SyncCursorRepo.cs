@@ -80,7 +80,9 @@ namespace Repo
     /// </summary>
     public static class SyncCursorKeys
     {
-        public const string Transaction   = "Transaction";
+        // ":2" forces one full pull: updates received or sent while TransactionRepo.Update was not saving
+        // (it ignored the NoTracking default) reached the server but were lost locally.
+        public const string Transaction   = "Transaction:2";
         public const string RecurringRule = "RecurringRule";
         public const string Category      = "Category";
         public const string Account       = "Account";

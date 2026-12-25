@@ -18,5 +18,10 @@ namespace Model.Req
         public EditScope Scope { get; set; }
 
         public required RecurringRuleDTO UpdatedRule { get; set; }
+
+        /// <summary>
+        /// Note of the edited occurrence only (rules have no note). Null keeps the current one; empty clears it.
+        /// </summary>
+        public string? Note { get; set; }
     }
 }

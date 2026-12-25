@@ -10,8 +10,10 @@ namespace Service.Recurring
         /// <summary>
         /// Generates all missing occurrences for the given rules up to the given horizon date.
         /// If no horizon is provided, defaults to today + 6 months.
+        /// Only looks back one month, unless <paramref name="fromRuleStart"/> is set: then every
+        /// occurrence since the rule's StartDate is generated.
         /// </summary>
-        Task GeneratePendingAsync(IEnumerable<RecurringRuleDTO> rules, DateTime? horizon = null);
+        Task GeneratePendingAsync(IEnumerable<RecurringRuleDTO> rules, DateTime? horizon = null, bool fromRuleStart = false);
     }
 
     public class RecurringScheduler(ITransactionService transactionService, ITransactionRepo transactionRepo) : IRecurringScheduler
@@ -22,7 +24,7 @@ namespace Service.Recurring
         // Gaps older than this are assumed to be intentional deletions and are not regenerated.
         private const int LookbackMonths = 1;
 
-        public async Task GeneratePendingAsync(IEnumerable<RecurringRuleDTO> rules, DateTime? horizon = null)
+        public async Task GeneratePendingAsync(IEnumerable<RecurringRuleDTO> rules, DateTime? horizon = null, bool fromRuleStart = false)
         {
             if (rules == null || !rules.Any())
                 return;
@@ -37,14 +39,15 @@ namespace Service.Recurring
             foreach (var rule in rules)
             {
                 var existingTransactions = await transactionService.GetByRecurringRuleIdAsync(rule.RecurringRuleId);
-                await ProcessRuleAsync(rule, resolvedHorizon, existingTransactions);
+                await ProcessRuleAsync(rule, resolvedHorizon, existingTransactions, fromRuleStart);
             }
         }
 
         private async Task ProcessRuleAsync(
             RecurringRuleDTO rule,
             DateTime resolvedHorizon,
-            IEnumerable<TransactionDTO> existingTransactions)
+            IEnumerable<TransactionDTO> existingTransactions,
+            bool fromRuleStart)
         {
             if (rule.Inactive)
                 return;
@@ -57,7 +60,7 @@ namespace Service.Recurring
             // Start from max(StartDate, today - LookbackMonths) so ancient gaps that were
             // intentionally deleted are never regenerated, and the loop stays short.
             DateTime lookbackStart = DateTime.Today.AddMonths(-LookbackMonths);
-            DateTime effectiveStart = rule.StartDate.Date > lookbackStart
+            DateTime effectiveStart = fromRuleStart || rule.StartDate.Date > lookbackStart
                 ? rule.StartDate.Date
                 : lookbackStart;
 

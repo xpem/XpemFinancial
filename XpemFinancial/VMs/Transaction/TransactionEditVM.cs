@@ -832,6 +832,7 @@ namespace XpemFinancial.VMs
                 RecurringRuleId = existingTransaction.RecurringRuleId!.Value,
                 Scope = SelectedEditScope,
                 UpdatedRule = updatedRule,
+                Note = Note?.Trim() ?? string.Empty,
             };
 
             return await recurringRuleService.EditOccurrenceAsync(req, IsOn);

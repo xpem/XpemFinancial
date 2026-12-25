@@ -256,6 +256,123 @@ public class EditOccurrenceScopeTests
         Assert.Equal(ruleId, reloadedFuture.RecurringRuleId);
     }
 
+    private static EditOccurrenceReq BuildDateEdit(TransactionDTO occurrence, EditScope scope, DateTime newDate)
+    {
+        var updatedRule = BuildRule(occurrence.RecurringRuleId!.Value, newDate);
+        return new EditOccurrenceReq
+        {
+            TransactionId = occurrence.Id,
+            RecurringRuleId = occurrence.RecurringRuleId.Value,
+            Scope = scope,
+            UpdatedRule = updatedRule,
+        };
+    }
+
+    [Theory]
+    [InlineData(EditScope.ThisOnly)]
+    [InlineData(EditScope.All)]
+    public async Task DateChange_MovesOnlyTheEditedOccurrence_AndSchedulerDoesNotRecreateIt(EditScope scope)
+    {
+        var (sut, transactionRepo, recurringRuleRepo, transactionService) = CreateSut($"EditScope_Date_{Guid.NewGuid()}");
+
+        var ruleId = Guid.NewGuid();
+        var date = DateTime.Today;
+        await recurringRuleRepo.AddAsync(BuildRule(ruleId, date));
+        await sut.RunSchedulerAsync();
+
+        var before = (await transactionRepo.GetByRecurringRuleIdAsync(ruleId)).OrderBy(t => t.Date).ToList();
+        var edited = before[0];
+
+        var resp = await sut.EditOccurrenceAsync(BuildDateEdit(edited, scope, date.AddDays(3)), isOnline: false);
+        await sut.RunSchedulerAsync();
+
+        Assert.True(resp.Success);
+        var after = (await transactionRepo.GetByRecurringRuleIdAsync(ruleId)).OrderBy(t => t.Date).ToList();
+        Assert.Equal(before.Count, after.Count);
+
+        var moved = after.Single(t => t.Id == edited.Id);
+        Assert.Equal(date.AddDays(3), moved.Date);
+        Assert.Equal(edited.TransactionId, moved.TransactionId);
+        Assert.True(moved.IsCustomized);
+        Assert.Equal(TransactionSyncStatus.Pending, moved.SyncStatus);
+
+        Assert.Equal(before.Skip(1).Select(t => t.Date), after.Where(t => t.Id != edited.Id).Select(t => t.Date));
+        Assert.Equal(date, (await recurringRuleRepo.GetByIdAsync(ruleId))!.StartDate);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(-70)] // older than the scheduler's lookback window
+    public async Task ThisAndFuture_DateChange_RestartsTheRuleOnTheNewDate(int days)
+    {
+        var (sut, transactionRepo, recurringRuleRepo, transactionService) = CreateSut($"EditScope_FutureDate_{Guid.NewGuid()}");
+
+        var ruleId = Guid.NewGuid();
+        var date = DateTime.Today;
+        var newDate = date.AddDays(days);
+        await recurringRuleRepo.AddAsync(BuildRule(ruleId, date));
+        await sut.RunSchedulerAsync();
+
+        var edited = (await transactionRepo.GetByRecurringRuleIdAsync(ruleId)).OrderBy(t => t.Date).First();
+        edited.Note = "nota";
+        await transactionService.UpdateAsync(edited, isOnline: false);
+
+        var resp = await sut.EditOccurrenceAsync(BuildDateEdit(edited, EditScope.ThisAndFuture, newDate), isOnline: false);
+
+        Assert.True(resp.Success);
+        Assert.Equal(newDate, (await recurringRuleRepo.GetByIdAsync(ruleId))!.StartDate);
+
+        var active = (await transactionRepo.GetByRecurringRuleIdAsync(ruleId)).Where(t => !t.Inactive).OrderBy(t => t.Date).ToList();
+        Assert.Equal(newDate, active[0].Date);
+        Assert.Equal("nota", active[0].Note);
+        Assert.Equal(newDate.AddMonths(1), active[1].Date);
+        Assert.All(active, t => Assert.Equal(TransactionSyncStatus.Pending, t.SyncStatus));
+    }
+
+    [Theory]
+    [InlineData(EditScope.ThisOnly, "nova nota")]
+    [InlineData(EditScope.ThisAndFuture, "nova nota")]
+    [InlineData(EditScope.All, "nova nota")]
+    [InlineData(EditScope.ThisOnly, "")]
+    [InlineData(EditScope.ThisAndFuture, "")]
+    [InlineData(EditScope.All, "")]
+    public async Task NoteAndAccountChange_AreSavedAndLeftPending(EditScope scope, string newNote)
+    {
+        var (sut, transactionRepo, recurringRuleRepo, transactionService) = CreateSut($"EditScope_NoteAccount_{Guid.NewGuid()}");
+
+        var ruleId = Guid.NewGuid();
+        await recurringRuleRepo.AddAsync(BuildRule(ruleId, DateTime.Today));
+        await sut.RunSchedulerAsync();
+
+        var before = (await transactionRepo.GetByRecurringRuleIdAsync(ruleId)).OrderBy(t => t.Date).ToList();
+        foreach (var t in before)
+        {
+            t.Note = "nota antiga";
+            await transactionRepo.Update(t);
+            await transactionRepo.SetExternalIdAndSyncedAsync(t.Id, 1000 + t.Id);
+        }
+
+        var req = BuildDateEdit(before[0], scope, before[0].Date);
+        req.UpdatedRule.AccountId = 20;
+        req.Note = newNote;
+
+        var resp = await sut.EditOccurrenceAsync(req, isOnline: false);
+
+        Assert.True(resp.Success);
+        var after = (await transactionRepo.GetByRecurringRuleIdAsync(ruleId)).OrderBy(t => t.Date).ToList();
+        Assert.Equal(before.Select(t => t.Id), after.Select(t => t.Id));
+
+        Assert.Equal(newNote, after[0].Note);
+        Assert.Equal(20, after[0].AccountId);
+        Assert.Equal(TransactionSyncStatus.Pending, after[0].SyncStatus);
+
+        // The note is exclusive to the edited occurrence; the account follows the chosen scope.
+        int expectedAccount = scope == EditScope.ThisOnly ? 10 : 20;
+        Assert.All(after.Skip(1), t => Assert.Equal("nota antiga", t.Note));
+        Assert.All(after.Skip(1), t => Assert.Equal(expectedAccount, t.AccountId));
+        Assert.Equal(expectedAccount, (await recurringRuleRepo.GetByIdAsync(ruleId))!.AccountId);
+    }
+
     /// <summary>
     /// Simple IDbContextFactory implementation for testing.
     /// </summary>

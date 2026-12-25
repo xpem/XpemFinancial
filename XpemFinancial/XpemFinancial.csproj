@@ -51,12 +51,12 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#10151e" TintColor="#ffffff" ForegroundScale="0.70">
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#10151e" ForegroundScale="0.70">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</MauiIcon>
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#10151e" TintColor="#ffffff" BaseSize="128,128" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#10151e" BaseSize="128,128" />
 
 		<!-- Images -->
 
@@ -147,6 +147,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <MauiImage Include="Resources\Images\app_logo.svg" BaseSize="80,80" />
 	  <MauiImage Include="Resources\Images\google_icon.svg" BaseSize="20,20">
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </MauiImage>

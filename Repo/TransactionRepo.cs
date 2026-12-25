@@ -47,7 +47,9 @@ namespace Repo
             // Copies only the columns. DbSet.Update would also attach the loaded navigations
             // (Category, DestinationAccount), and EF gives them precedence over the foreign keys:
             // changing DestinationAccountId/CategoryId was silently reverted to the old value.
-            var stored = await db.Transaction.FirstOrDefaultAsync(t => t.Id == transaction.Id)
+            // AsTracking is required: the app's context is NoTracking by default (BuildDI.AddDbContext) and
+            // SaveChanges would silently write nothing.
+            var stored = await db.Transaction.AsTracking().FirstOrDefaultAsync(t => t.Id == transaction.Id)
                 ?? throw new InvalidOperationException($"Transação com Id {transaction.Id} não encontrada.");
 
             db.Entry(stored).CurrentValues.SetValues(transaction);
@@ -235,6 +237,7 @@ namespace Repo
         {
             using var db = await DbCtx.CreateDbContextAsync();
             var orphans = await db.Transaction
+                .AsTracking()
                 .Where(t => t.AccountId == null)
                 .ToListAsync();
 
@@ -281,6 +284,7 @@ namespace Repo
         {
             using var db = await DbCtx.CreateDbContextAsync();
             var stuck = await db.Transaction
+                .AsTracking()
                 .Where(t => t.SyncStatus == TransactionSyncStatus.Pushing || t.ExternalId == 0)
                 .ToListAsync();
 
@@ -300,7 +304,7 @@ namespace Repo
         public async Task SetSyncStatusAsync(int transactionId, TransactionSyncStatus status)
         {
             using var db = await DbCtx.CreateDbContextAsync();
-            var transaction = await db.Transaction.FirstOrDefaultAsync(t => t.Id == transactionId);
+            var transaction = await db.Transaction.AsTracking().FirstOrDefaultAsync(t => t.Id == transactionId);
             if (transaction is null) return;
 
             transaction.SyncStatus = status;
@@ -310,7 +314,7 @@ namespace Repo
         public async Task SetExternalIdAndSyncedAsync(int transactionId, int externalId)
         {
             using var db = await DbCtx.CreateDbContextAsync();
-            var transaction = await db.Transaction.FirstOrDefaultAsync(t => t.Id == transactionId);
+            var transaction = await db.Transaction.AsTracking().FirstOrDefaultAsync(t => t.Id == transactionId);
             if (transaction is null) return;
 
             transaction.ExternalId = externalId;

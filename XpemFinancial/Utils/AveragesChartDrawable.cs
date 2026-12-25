@@ -43,7 +43,8 @@ namespace XpemFinancial.Utils
 
         // ── layout constants (in device-independent pixels) ───────────────────
         private const float PadLeft = 58f;
-        private const float PadRight = 12f;
+        // Half of the last X label (36 wide, centered on its point) must fit here.
+        private const float PadRight = 20f;
         private const float PadTop = 16f;
         private const float PadBottom = 32f;
         private const float LabelFontSize = 10f;

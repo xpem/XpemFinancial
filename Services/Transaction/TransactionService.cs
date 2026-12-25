@@ -67,6 +67,15 @@ namespace Service.Transaction
                     return;
                 }
 
+                // A local edit still waiting to be sent must not be lost when its push failed: the UpdatedAt
+                // comparison below cannot protect it (local time here, UTC on the server). The next push
+                // delivers it, and the server then returns the resulting version.
+                if (existing.SyncStatus == TransactionSyncStatus.Pending && HasServerId(existing))
+                {
+                    System.Diagnostics.Debug.WriteLine($"[TransactionService] Skipping pull of transaction {existing.Id}: it has a pending local edit.");
+                    return;
+                }
+
                 // A recurring occurrence generated locally by the scheduler that never reached the
                 // server carries a "now" UpdatedAt, which would always beat the server's copy
                 // (edits/deletions made on another device). The server version wins in that case.
