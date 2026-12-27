@@ -66,6 +66,18 @@ public class SingleAccountMonthTests
     }
 
     [Fact]
+    public async Task AllAccounts_PreviousBalanceIgnoresTransfersAndMatchesTheSumOfTheAccounts()
+    {
+        var repo = new TransactionRepo(await CreateAsync());
+        var nextMonth = Month.AddMonths(1);
+
+        var general = await repo.GetPreviousBalanceAsync(nextMonth);
+
+        Assert.Equal(470m, general);
+        Assert.Equal(await repo.GetPreviousBalanceAsync(nextMonth, Origin) + await repo.GetPreviousBalanceAsync(nextMonth, Destination), general);
+    }
+
+    [Fact]
     public async Task Selectable_IncludesOnlyTheDeactivatedAccountsInUse()
     {
         var service = new AccountService(

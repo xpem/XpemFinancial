@@ -144,10 +144,10 @@ namespace Repo
             }
             else
             {
-                // General balance (no account filter): transfers are included normally.
-                // The pair (negative on origin + positive on destination) nets to zero naturally.
+                // General balance (no account filter): a transfer is a single record, negative on the origin,
+                // so it must be left out. Money moving between accounts does not change the total.
                 var total = await db.Transaction
-                    .Where(t => t.Date < firstDayOfMonth && !t.Inactive)
+                    .Where(t => t.Date < firstDayOfMonth && !t.Inactive && t.Type != TransactionType.Transfer)
                     .SumAsync(t => t.Amount);
 
                 return total;
